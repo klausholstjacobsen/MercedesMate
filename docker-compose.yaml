@@ -62,7 +62,7 @@ services:
       - mercedes
 
   mercedes_logger:
-    image: ghcr.io/klausholstjacobsen/mercedes_logger:2.0.0
+    image: ghcr.io/klausholstjacobsen/mercedes_logger:2.0.1
     container_name: mb-logger
     restart: unless-stopped
     env_file:
