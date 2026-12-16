@@ -1,0 +1,17 @@
+name: Feature Request
+description: Suggest a new dashboard panel, metric, or stack improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: Feature description
+      description: What would you like to add or improve, and what problem does it solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Mockups, example SQL queries, or relevant vehicle telemetry fields (please redact real VINs and locations).

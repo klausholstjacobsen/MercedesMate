@@ -1,0 +1,67 @@
+name: Bug Report
+description: Report a bug in Docker Compose configuration, Grafana dashboards, or documentation
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please redact all passwords, tokens, real VINs, email addresses, and GPS coordinates before submitting.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Run `docker compose up -d`
+        2. Open dashboard '...'
+        3. Observe error '...'
+    validations:
+      required: true
+
+  - type: input
+    id: arch
+    attributes:
+      label: Host OS & CPU architecture
+      placeholder: "e.g., Ubuntu 24.04 (linux/amd64)"
+    validations:
+      required: true
+
+  - type: input
+    id: docker_version
+    attributes:
+      label: Docker & Docker Compose version
+      description: Output of `docker --version` and `docker compose version`.
+      placeholder: "e.g., Docker 27.x, Compose v2.x"
+    validations:
+      required: true
+
+  - type: input
+    id: image_tag
+    attributes:
+      label: mercedes_logger image tag
+      placeholder: "e.g., ghcr.io/klausholstjacobsen/mercedes_logger:2.0.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant redacted logs
+      description: Paste any relevant `docker compose logs` output with tokens, passwords, emails, VINs, and GPS coordinates removed.
+      render: shell
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: I have removed all passwords, OAuth tokens (`.env`, `mb_token.json`), real VINs, and personal GPS coordinates from this report.
+          required: true

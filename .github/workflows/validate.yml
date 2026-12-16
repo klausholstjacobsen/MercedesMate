@@ -1,0 +1,61 @@
+name: Validate Configuration & Dashboards
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yaml
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          rm -f .env
+
+      - name: Validate Grafana dashboards and provisioning
+        run: |
+          python3 - <<'EOF'
+          import glob
+          import json
+          import sys
+
+          dashboards = sorted(glob.glob("grafana/dashboards/*.json"))
+          assert dashboards, "No Grafana dashboards found"
+
+          seen_uids = set()
+          for path in dashboards:
+              with open(path, encoding="utf-8") as f:
+                  data = json.load(f)
+              uid = data.get("uid")
+              assert uid, f"Missing dashboard uid in {path}"
+              assert uid not in seen_uids, f"Duplicate dashboard uid '{uid}' in {path}"
+              seen_uids.add(uid)
+              assert "mercedes-postgres" in json.dumps(data), (
+                  f"Dashboard {path} does not reference datasource UID 'mercedes-postgres'"
+              )
+              print(f"OK: {path} (uid={uid})")
+
+          try:
+              import yaml
+          except ImportError:
+              print("PyYAML not installed; skipping YAML parse check", file=sys.stderr)
+          else:
+              for path in sorted(
+                  ["docker-compose.yaml"]
+                  + glob.glob("grafana/provisioning/**/*.yaml", recursive=True)
+                  + glob.glob(".github/**/*.yml", recursive=True)
+              ):
+                  with open(path, encoding="utf-8") as f:
+                      yaml.safe_load(f)
+                  print(f"OK: {path}")
+          EOF
