@@ -246,11 +246,10 @@ You should see `postgres_data_service` connect to PostgreSQL, auto-create the `v
 ### Step 5: Open Grafana
 
 1. Navigate to **`http://localhost:3000`** (or `http://<server-ip>:<GRAFANA_PORT>` if you changed `GRAFANA_PORT` in `.env`).
-2. Sign in with the credentials configured in [`docker-compose.yaml`](docker-compose.yaml):
+2. Sign in with your Grafana admin credentials:
    - **Username**: `admin`
-   - **Password**: `admin` (or the password you set as `GRAFANA_ADMIN_PASSWORD` in `.env`)
-3. Set a new password if prompted.
-4. Go to **Dashboards → Mercedes** and select **Vehicle Status** (or any of the 7 dashboards).
+   - **Password**: the `GRAFANA_ADMIN_PASSWORD` you set in `.env`
+3. Go to **Dashboards → Mercedes** and select **Vehicle Status** (or any of the 7 dashboards).
 
 ---
 

@@ -1,2 +1,4 @@
 .env
-mercedes_logger
+/mercedes_logger/
+*.dump
+.DS_Store

@@ -1,4 +1,4 @@
-# Mercedes Logger
+# Mercedes Mate
 
 Vehicle telemetry monitoring and analytics context covering driving trips, charging behavior, battery health, and standby parking drain.
 
