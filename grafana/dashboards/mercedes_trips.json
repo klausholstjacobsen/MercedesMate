@@ -1,0 +1,849 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Ignition-based trip log and selected trip telemetry.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Vehicle Status",
+      "tooltip": "Live overview of vehicle state",
+      "type": "link",
+      "url": "/d/mercedes-vehicle-status"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Charging",
+      "tooltip": "Active or most recent charging session",
+      "type": "link",
+      "url": "/d/mercedes-charging"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Charging Stats",
+      "tooltip": "Historical charging sessions & DC charge curve",
+      "type": "link",
+      "url": "/d/mercedes-charging-stats"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Battery / Range",
+      "tooltip": "Battery health, 100% range, capacity & drain",
+      "type": "link",
+      "url": "/d/mercedes-battery-health"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Efficiency",
+      "tooltip": "Driving efficiency analysis",
+      "type": "link",
+      "url": "/d/mercedes-efficiency"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Parking",
+      "tooltip": "Parked sessions and standby drain",
+      "type": "link",
+      "url": "/d/mercedes-parking"
+    }
+  ],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "links": [
+            {
+              "title": "Select Trip",
+              "url": "/d/mercedes-trips?var-vin=${vin:percentencode}&var-min_distance=${min_distance:percentencode}&var-trip=${__data.fields.trip_key:percentencode}&${__url_time_range}"
+            }
+          ],
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "trip_key"
+            },
+            "properties": [
+              {
+                "id": "custom.hidden",
+                "value": true
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Start Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "End Time"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 96
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Distance"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: km"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 102
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SoC Used"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 102
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Efficiency"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: kWh/100km"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 148
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Start Odo"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: km"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "End Odo"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: km"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 16,
+        "x": 0,
+        "y": 0
+      },
+      "id": 6,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "Start Time"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    odo,\n    distance_start,\n    average_speed_start,\n    electric_consumption_start,\n    soc,\n    range_electric,\n    position_lat,\n    position_long,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo,\n    LAST_VALUE(position_lat) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_lat,\n    LAST_VALUE(position_long) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_long,\n    LAST_VALUE(distance_start) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_dist\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nign_events AS (\n  SELECT\n    time,\n    ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START') AS is_active,\n    LAG(ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START')) OVER (ORDER BY time) AS prev_active,\n    ff_soc,\n    ff_range_electric,\n    ff_odo,\n    ff_lat,\n    ff_long\n  FROM telemetry\n  WHERE ignition_state IS NOT NULL\n),\ntransitions AS (\n  SELECT time, is_active, ff_soc, ff_range_electric, ff_odo, ff_lat, ff_long\n  FROM ign_events\n  WHERE (is_active AND NOT COALESCE(prev_active, FALSE))\n     OR (NOT is_active AND COALESCE(prev_active, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_active,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    ff_odo AS start_odo,\n    ff_lat AS start_lat,\n    ff_long AS start_long,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo,\n    LEAD(ff_lat) OVER (ORDER BY time) AS raw_end_lat,\n    LEAD(ff_long) OVER (ORDER BY time) AS raw_end_long\n  FROM transitions\n),\nlatest_state AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_odo AS latest_odo,\n    ff_lat AS latest_lat,\n    ff_long AS latest_long\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\ntrips_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'In Progress' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo,\n    p.start_lat,\n    p.start_long,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_lat ELSE p.raw_end_lat END AS end_lat,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_long ELSE p.raw_end_long END AS end_long\n  FROM paired p\n  CROSS JOIN latest_state l\n  WHERE p.is_active = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\ntrip_points_ff AS (\n  SELECT\n    tb.start_time,\n    tb.end_time,\n    tb.status,\n    tb.start_soc,\n    tb.end_soc,\n    tb.start_range,\n    tb.end_range,\n    tb.start_odo,\n    tb.end_odo,\n    tb.start_lat,\n    tb.start_long,\n    tb.end_lat,\n    tb.end_long,\n    t.time AS point_time,\n    t.ff_dist,\n    LAST_VALUE(t.electric_consumption_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_elec_cons,\n    LAST_VALUE(t.average_speed_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_vehicle_avg_speed\n  FROM trips_base tb\n  LEFT JOIN telemetry t ON t.time >= tb.start_time AND t.time <= tb.end_time\n),\ntrip_points AS (\n  SELECT\n    *,\n    LAG(ff_dist) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_dist\n  FROM trip_points_ff\n),\nraw_trip_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS trip_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    COALESCE(SUM(\n      CASE\n        WHEN prev_dist IS NULL OR ff_dist IS NULL THEN 0.0\n        WHEN ff_dist >= prev_dist THEN ff_dist - prev_dist\n        WHEN ff_dist <= 1.0 AND prev_dist > 1.0 THEN ff_dist\n        ELSE 0.0\n      END\n    ), 0.0) AS raw_dist_km,\n    MAX(start_odo) AS start_odo,\n    MAX(end_odo) AS end_odo,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(start_soc) - MAX(end_soc), 0) AS soc_used,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(start_range) - MAX(end_range), 0) AS range_used_km,\n    ROUND((MAX(trip_elec_cons))::numeric, 1)::double precision AS avg_consumption_kwh_100km,\n    ROUND((MAX(trip_vehicle_avg_speed))::numeric, 1)::double precision AS vehicle_avg_speed_kmh,\n    MAX(start_lat) AS start_lat,\n    MAX(start_long) AS start_long,\n    MAX(end_lat) AS end_lat,\n    MAX(end_long) AS end_long\n  FROM trip_points\n  GROUP BY start_time, end_time, status\n),\ntrip_summary AS (\n  SELECT\n    *,\n    ROUND((CASE\n        WHEN end_odo IS NOT NULL AND start_odo IS NOT NULL AND end_odo >= start_odo THEN\n          CASE\n            WHEN raw_dist_km <= 0.0 THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            WHEN ABS(raw_dist_km - CAST(end_odo - start_odo AS DOUBLE PRECISION)) > GREATEST(2.5, CAST(end_odo - start_odo AS DOUBLE PRECISION) * 0.05) THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            ELSE raw_dist_km\n          END\n        ELSE raw_dist_km\n      END)::numeric, 1)::double precision AS distance_km\n  FROM raw_trip_summary\n),\nfiltered_trips AS (\n  SELECT\n    *,\n    trip_id || ' | ' || CAST(distance_km AS VARCHAR) || ' km [' || status || ']' AS trip_key,\n    ROUND((CASE WHEN duration_s > 0 THEN distance_km / (duration_s / 3600.0) ELSE 0.0 END)::numeric, 1)::double precision AS avg_speed_kmh,\n    ROUND((distance_km * COALESCE(avg_consumption_kwh_100km, 0.0) / 100.0)::numeric, 2)::double precision AS est_kwh,\n    CASE\n      WHEN range_used_km > 0 THEN ROUND((distance_km / CAST(range_used_km AS DOUBLE PRECISION) * 100.0)::numeric, 0)::double precision\n      ELSE NULL\n    END AS range_accuracy_pct\n  FROM trip_summary\n  WHERE (\n    ${min_distance:raw} = 0\n    OR (distance_km >= 0.2 AND duration_s >= 60)\n  )\n)\nSELECT\n  trip_key,\n  start_time AS \"Start Time\",\n  end_time AS \"End Time\",\n  duration_s AS \"Duration\",\n  distance_km AS \"Distance\",\n  soc_used AS \"SoC Used\",\n  avg_consumption_kwh_100km AS \"Efficiency\",\n  start_odo AS \"Start Odo\",\n  end_odo AS \"End Odo\"\nFROM filtered_trips\nORDER BY start_time DESC",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Lists Trips in the selected time range with duration, distance, SoC used, Driving Efficiency, and odometer endpoints. Trips are bounded by `ignition_state` transitions (`ON`/`START` to off), with distance summed from `distance_start` increments (falling back to odometer delta if they differ by more than `max(2.5 km, 5%)`) and filtered to `>= 0.2 km` and `>= 1 min` unless Short Trips are enabled.",
+      "title": "Trips (click a row to select)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 11,
+        "w": 8,
+        "x": 16,
+        "y": 0
+      },
+      "id": 7,
+      "options": {
+        "basemap": {
+          "config": {},
+          "name": "OpenStreetMap",
+          "type": "osm-standard"
+        },
+        "controls": {
+          "mouseWheelZoom": true,
+          "showAttribution": true,
+          "showDebug": false,
+          "showMeasure": true,
+          "showScale": true,
+          "showZoom": true
+        },
+        "layers": [
+          {
+            "config": {
+              "arrow": 1,
+              "style": {
+                "color": {
+                  "fixed": "light-blue"
+                },
+                "lineWidth": 4,
+                "opacity": 0.9,
+                "size": {
+                  "fixed": 3,
+                  "max": 10,
+                  "min": 2
+                }
+              }
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "A"
+            },
+            "location": {
+              "mode": "auto"
+            },
+            "name": "Route",
+            "tooltip": true,
+            "type": "route"
+          },
+          {
+            "config": {
+              "showLegend": true,
+              "style": {
+                "color": {
+                  "fixed": "green"
+                },
+                "opacity": 0.95,
+                "size": {
+                  "fixed": 11,
+                  "max": 16,
+                  "min": 6
+                },
+                "symbol": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "symbolAlign": {
+                  "horizontal": "center",
+                  "vertical": "center"
+                },
+                "text": {
+                  "fixed": "S",
+                  "mode": "fixed"
+                },
+                "textConfig": {
+                  "fontSize": 14,
+                  "offsetX": 0,
+                  "offsetY": 0,
+                  "textAlign": "center",
+                  "textBaseline": "middle"
+                }
+              }
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "B"
+            },
+            "location": {
+              "mode": "auto"
+            },
+            "name": "Start",
+            "tooltip": true,
+            "type": "markers"
+          },
+          {
+            "config": {
+              "showLegend": true,
+              "style": {
+                "color": {
+                  "fixed": "red"
+                },
+                "opacity": 0.95,
+                "size": {
+                  "fixed": 11,
+                  "max": 16,
+                  "min": 6
+                },
+                "symbol": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "symbolAlign": {
+                  "horizontal": "center",
+                  "vertical": "center"
+                },
+                "text": {
+                  "fixed": "E",
+                  "mode": "fixed"
+                },
+                "textConfig": {
+                  "fontSize": 14,
+                  "offsetX": 0,
+                  "offsetY": 0,
+                  "textAlign": "center",
+                  "textBaseline": "middle"
+                }
+              }
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "C"
+            },
+            "location": {
+              "mode": "auto"
+            },
+            "name": "End / Current",
+            "tooltip": true,
+            "type": "markers"
+          }
+        ],
+        "tooltip": {
+          "mode": "details"
+        },
+        "view": {
+          "allLayers": true,
+          "id": "fit",
+          "maxZoom": 16,
+          "padding": 20,
+          "zoom": 15
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    odo,\n    distance_start,\n    average_speed_start,\n    electric_consumption_start,\n    soc,\n    range_electric,\n    position_lat,\n    position_long,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo,\n    LAST_VALUE(position_lat) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_lat,\n    LAST_VALUE(position_long) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_long,\n    LAST_VALUE(distance_start) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_dist\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nign_events AS (\n  SELECT\n    time,\n    ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START') AS is_active,\n    LAG(ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START')) OVER (ORDER BY time) AS prev_active,\n    ff_soc,\n    ff_range_electric,\n    ff_odo,\n    ff_lat,\n    ff_long\n  FROM telemetry\n  WHERE ignition_state IS NOT NULL\n),\ntransitions AS (\n  SELECT time, is_active, ff_soc, ff_range_electric, ff_odo, ff_lat, ff_long\n  FROM ign_events\n  WHERE (is_active AND NOT COALESCE(prev_active, FALSE))\n     OR (NOT is_active AND COALESCE(prev_active, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_active,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    ff_odo AS start_odo,\n    ff_lat AS start_lat,\n    ff_long AS start_long,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo,\n    LEAD(ff_lat) OVER (ORDER BY time) AS raw_end_lat,\n    LEAD(ff_long) OVER (ORDER BY time) AS raw_end_long\n  FROM transitions\n),\nlatest_state AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_odo AS latest_odo,\n    ff_lat AS latest_lat,\n    ff_long AS latest_long\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\ntrips_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'In Progress' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo,\n    p.start_lat,\n    p.start_long,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_lat ELSE p.raw_end_lat END AS end_lat,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_long ELSE p.raw_end_long END AS end_long\n  FROM paired p\n  CROSS JOIN latest_state l\n  WHERE p.is_active = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\ntrip_points_ff AS (\n  SELECT\n    tb.start_time,\n    tb.end_time,\n    tb.status,\n    tb.start_soc,\n    tb.end_soc,\n    tb.start_range,\n    tb.end_range,\n    tb.start_odo,\n    tb.end_odo,\n    tb.start_lat,\n    tb.start_long,\n    tb.end_lat,\n    tb.end_long,\n    t.time AS point_time,\n    t.ff_dist,\n    LAST_VALUE(t.electric_consumption_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_elec_cons,\n    LAST_VALUE(t.average_speed_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_vehicle_avg_speed\n  FROM trips_base tb\n  LEFT JOIN telemetry t ON t.time >= tb.start_time AND t.time <= tb.end_time\n),\ntrip_points AS (\n  SELECT\n    *,\n    LAG(ff_dist) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_dist\n  FROM trip_points_ff\n),\nraw_trip_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS trip_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    COALESCE(SUM(\n      CASE\n        WHEN prev_dist IS NULL OR ff_dist IS NULL THEN 0.0\n        WHEN ff_dist >= prev_dist THEN ff_dist - prev_dist\n        WHEN ff_dist <= 1.0 AND prev_dist > 1.0 THEN ff_dist\n        ELSE 0.0\n      END\n    ), 0.0) AS raw_dist_km,\n    MAX(start_odo) AS start_odo,\n    MAX(end_odo) AS end_odo,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(start_soc) - MAX(end_soc), 0) AS soc_used,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(start_range) - MAX(end_range), 0) AS range_used_km,\n    ROUND((MAX(trip_elec_cons))::numeric, 1)::double precision AS avg_consumption_kwh_100km,\n    ROUND((MAX(trip_vehicle_avg_speed))::numeric, 1)::double precision AS vehicle_avg_speed_kmh,\n    MAX(start_lat) AS start_lat,\n    MAX(start_long) AS start_long,\n    MAX(end_lat) AS end_lat,\n    MAX(end_long) AS end_long\n  FROM trip_points\n  GROUP BY start_time, end_time, status\n),\ntrip_summary AS (\n  SELECT\n    *,\n    ROUND((CASE\n        WHEN end_odo IS NOT NULL AND start_odo IS NOT NULL AND end_odo >= start_odo THEN\n          CASE\n            WHEN raw_dist_km <= 0.0 THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            WHEN ABS(raw_dist_km - CAST(end_odo - start_odo AS DOUBLE PRECISION)) > GREATEST(2.5, CAST(end_odo - start_odo AS DOUBLE PRECISION) * 0.05) THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            ELSE raw_dist_km\n          END\n        ELSE raw_dist_km\n      END)::numeric, 1)::double precision AS distance_km\n  FROM raw_trip_summary\n),\nfiltered_trips AS (\n  SELECT\n    *,\n    trip_id || ' | ' || CAST(distance_km AS VARCHAR) || ' km [' || status || ']' AS trip_key,\n    ROUND((CASE WHEN duration_s > 0 THEN distance_km / (duration_s / 3600.0) ELSE 0.0 END)::numeric, 1)::double precision AS avg_speed_kmh,\n    ROUND((distance_km * COALESCE(avg_consumption_kwh_100km, 0.0) / 100.0)::numeric, 2)::double precision AS est_kwh,\n    CASE\n      WHEN range_used_km > 0 THEN ROUND((distance_km / CAST(range_used_km AS DOUBLE PRECISION) * 100.0)::numeric, 0)::double precision\n      ELSE NULL\n    END AS range_accuracy_pct\n  FROM trip_summary\n  WHERE (\n    ${min_distance:raw} = 0\n    OR (distance_km >= 0.2 AND duration_s >= 60)\n  )\n),\nsel AS (\n  SELECT * FROM filtered_trips\n  WHERE trip_id = NULLIF(SPLIT_PART('${trip}', ' | ', 1), '')\n  LIMIT 1\n)\nSELECT start_time AS time, start_lat AS lat, start_long AS lon\nFROM sel\nWHERE start_lat IS NOT NULL AND start_lat != 0\nUNION ALL\nSELECT t.time, t.position_lat AS lat, t.position_long AS lon\nFROM sel s\nJOIN telemetry t ON t.time > s.start_time AND t.time < s.end_time\nWHERE t.position_lat IS NOT NULL AND t.position_lat != 0\nUNION ALL\nSELECT end_time AS time, end_lat AS lat, end_long AS lon\nFROM sel\nWHERE end_lat IS NOT NULL AND end_lat != 0\nORDER BY time ASC",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    odo,\n    distance_start,\n    average_speed_start,\n    electric_consumption_start,\n    soc,\n    range_electric,\n    position_lat,\n    position_long,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo,\n    LAST_VALUE(position_lat) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_lat,\n    LAST_VALUE(position_long) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_long,\n    LAST_VALUE(distance_start) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_dist\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nign_events AS (\n  SELECT\n    time,\n    ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START') AS is_active,\n    LAG(ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START')) OVER (ORDER BY time) AS prev_active,\n    ff_soc,\n    ff_range_electric,\n    ff_odo,\n    ff_lat,\n    ff_long\n  FROM telemetry\n  WHERE ignition_state IS NOT NULL\n),\ntransitions AS (\n  SELECT time, is_active, ff_soc, ff_range_electric, ff_odo, ff_lat, ff_long\n  FROM ign_events\n  WHERE (is_active AND NOT COALESCE(prev_active, FALSE))\n     OR (NOT is_active AND COALESCE(prev_active, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_active,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    ff_odo AS start_odo,\n    ff_lat AS start_lat,\n    ff_long AS start_long,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo,\n    LEAD(ff_lat) OVER (ORDER BY time) AS raw_end_lat,\n    LEAD(ff_long) OVER (ORDER BY time) AS raw_end_long\n  FROM transitions\n),\nlatest_state AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_odo AS latest_odo,\n    ff_lat AS latest_lat,\n    ff_long AS latest_long\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\ntrips_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'In Progress' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo,\n    p.start_lat,\n    p.start_long,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_lat ELSE p.raw_end_lat END AS end_lat,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_long ELSE p.raw_end_long END AS end_long\n  FROM paired p\n  CROSS JOIN latest_state l\n  WHERE p.is_active = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\ntrip_points_ff AS (\n  SELECT\n    tb.start_time,\n    tb.end_time,\n    tb.status,\n    tb.start_soc,\n    tb.end_soc,\n    tb.start_range,\n    tb.end_range,\n    tb.start_odo,\n    tb.end_odo,\n    tb.start_lat,\n    tb.start_long,\n    tb.end_lat,\n    tb.end_long,\n    t.time AS point_time,\n    t.ff_dist,\n    LAST_VALUE(t.electric_consumption_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_elec_cons,\n    LAST_VALUE(t.average_speed_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_vehicle_avg_speed\n  FROM trips_base tb\n  LEFT JOIN telemetry t ON t.time >= tb.start_time AND t.time <= tb.end_time\n),\ntrip_points AS (\n  SELECT\n    *,\n    LAG(ff_dist) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_dist\n  FROM trip_points_ff\n),\nraw_trip_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS trip_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    COALESCE(SUM(\n      CASE\n        WHEN prev_dist IS NULL OR ff_dist IS NULL THEN 0.0\n        WHEN ff_dist >= prev_dist THEN ff_dist - prev_dist\n        WHEN ff_dist <= 1.0 AND prev_dist > 1.0 THEN ff_dist\n        ELSE 0.0\n      END\n    ), 0.0) AS raw_dist_km,\n    MAX(start_odo) AS start_odo,\n    MAX(end_odo) AS end_odo,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(start_soc) - MAX(end_soc), 0) AS soc_used,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(start_range) - MAX(end_range), 0) AS range_used_km,\n    ROUND((MAX(trip_elec_cons))::numeric, 1)::double precision AS avg_consumption_kwh_100km,\n    ROUND((MAX(trip_vehicle_avg_speed))::numeric, 1)::double precision AS vehicle_avg_speed_kmh,\n    MAX(start_lat) AS start_lat,\n    MAX(start_long) AS start_long,\n    MAX(end_lat) AS end_lat,\n    MAX(end_long) AS end_long\n  FROM trip_points\n  GROUP BY start_time, end_time, status\n),\ntrip_summary AS (\n  SELECT\n    *,\n    ROUND((CASE\n        WHEN end_odo IS NOT NULL AND start_odo IS NOT NULL AND end_odo >= start_odo THEN\n          CASE\n            WHEN raw_dist_km <= 0.0 THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            WHEN ABS(raw_dist_km - CAST(end_odo - start_odo AS DOUBLE PRECISION)) > GREATEST(2.5, CAST(end_odo - start_odo AS DOUBLE PRECISION) * 0.05) THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            ELSE raw_dist_km\n          END\n        ELSE raw_dist_km\n      END)::numeric, 1)::double precision AS distance_km\n  FROM raw_trip_summary\n),\nfiltered_trips AS (\n  SELECT\n    *,\n    trip_id || ' | ' || CAST(distance_km AS VARCHAR) || ' km [' || status || ']' AS trip_key,\n    ROUND((CASE WHEN duration_s > 0 THEN distance_km / (duration_s / 3600.0) ELSE 0.0 END)::numeric, 1)::double precision AS avg_speed_kmh,\n    ROUND((distance_km * COALESCE(avg_consumption_kwh_100km, 0.0) / 100.0)::numeric, 2)::double precision AS est_kwh,\n    CASE\n      WHEN range_used_km > 0 THEN ROUND((distance_km / CAST(range_used_km AS DOUBLE PRECISION) * 100.0)::numeric, 0)::double precision\n      ELSE NULL\n    END AS range_accuracy_pct\n  FROM trip_summary\n  WHERE (\n    ${min_distance:raw} = 0\n    OR (distance_km >= 0.2 AND duration_s >= 60)\n  )\n),\nsel AS (\n  SELECT * FROM filtered_trips\n  WHERE trip_id = NULLIF(SPLIT_PART('${trip}', ' | ', 1), '')\n  LIMIT 1\n)\nSELECT start_lat AS lat, start_long AS lon, 'Start' AS point, start_time AS time, start_soc AS soc, start_odo AS odo\nFROM sel\nWHERE start_lat IS NOT NULL AND start_lat != 0",
+          "refId": "B",
+          "editorMode": "code",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    odo,\n    distance_start,\n    average_speed_start,\n    electric_consumption_start,\n    soc,\n    range_electric,\n    position_lat,\n    position_long,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo,\n    LAST_VALUE(position_lat) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_lat,\n    LAST_VALUE(position_long) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_long,\n    LAST_VALUE(distance_start) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_dist\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nign_events AS (\n  SELECT\n    time,\n    ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START') AS is_active,\n    LAG(ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START')) OVER (ORDER BY time) AS prev_active,\n    ff_soc,\n    ff_range_electric,\n    ff_odo,\n    ff_lat,\n    ff_long\n  FROM telemetry\n  WHERE ignition_state IS NOT NULL\n),\ntransitions AS (\n  SELECT time, is_active, ff_soc, ff_range_electric, ff_odo, ff_lat, ff_long\n  FROM ign_events\n  WHERE (is_active AND NOT COALESCE(prev_active, FALSE))\n     OR (NOT is_active AND COALESCE(prev_active, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_active,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    ff_odo AS start_odo,\n    ff_lat AS start_lat,\n    ff_long AS start_long,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo,\n    LEAD(ff_lat) OVER (ORDER BY time) AS raw_end_lat,\n    LEAD(ff_long) OVER (ORDER BY time) AS raw_end_long\n  FROM transitions\n),\nlatest_state AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_odo AS latest_odo,\n    ff_lat AS latest_lat,\n    ff_long AS latest_long\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\ntrips_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'In Progress' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo,\n    p.start_lat,\n    p.start_long,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_lat ELSE p.raw_end_lat END AS end_lat,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_long ELSE p.raw_end_long END AS end_long\n  FROM paired p\n  CROSS JOIN latest_state l\n  WHERE p.is_active = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\ntrip_points_ff AS (\n  SELECT\n    tb.start_time,\n    tb.end_time,\n    tb.status,\n    tb.start_soc,\n    tb.end_soc,\n    tb.start_range,\n    tb.end_range,\n    tb.start_odo,\n    tb.end_odo,\n    tb.start_lat,\n    tb.start_long,\n    tb.end_lat,\n    tb.end_long,\n    t.time AS point_time,\n    t.ff_dist,\n    LAST_VALUE(t.electric_consumption_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_elec_cons,\n    LAST_VALUE(t.average_speed_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_vehicle_avg_speed\n  FROM trips_base tb\n  LEFT JOIN telemetry t ON t.time >= tb.start_time AND t.time <= tb.end_time\n),\ntrip_points AS (\n  SELECT\n    *,\n    LAG(ff_dist) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_dist\n  FROM trip_points_ff\n),\nraw_trip_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS trip_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    COALESCE(SUM(\n      CASE\n        WHEN prev_dist IS NULL OR ff_dist IS NULL THEN 0.0\n        WHEN ff_dist >= prev_dist THEN ff_dist - prev_dist\n        WHEN ff_dist <= 1.0 AND prev_dist > 1.0 THEN ff_dist\n        ELSE 0.0\n      END\n    ), 0.0) AS raw_dist_km,\n    MAX(start_odo) AS start_odo,\n    MAX(end_odo) AS end_odo,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(start_soc) - MAX(end_soc), 0) AS soc_used,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(start_range) - MAX(end_range), 0) AS range_used_km,\n    ROUND((MAX(trip_elec_cons))::numeric, 1)::double precision AS avg_consumption_kwh_100km,\n    ROUND((MAX(trip_vehicle_avg_speed))::numeric, 1)::double precision AS vehicle_avg_speed_kmh,\n    MAX(start_lat) AS start_lat,\n    MAX(start_long) AS start_long,\n    MAX(end_lat) AS end_lat,\n    MAX(end_long) AS end_long\n  FROM trip_points\n  GROUP BY start_time, end_time, status\n),\ntrip_summary AS (\n  SELECT\n    *,\n    ROUND((CASE\n        WHEN end_odo IS NOT NULL AND start_odo IS NOT NULL AND end_odo >= start_odo THEN\n          CASE\n            WHEN raw_dist_km <= 0.0 THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            WHEN ABS(raw_dist_km - CAST(end_odo - start_odo AS DOUBLE PRECISION)) > GREATEST(2.5, CAST(end_odo - start_odo AS DOUBLE PRECISION) * 0.05) THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            ELSE raw_dist_km\n          END\n        ELSE raw_dist_km\n      END)::numeric, 1)::double precision AS distance_km\n  FROM raw_trip_summary\n),\nfiltered_trips AS (\n  SELECT\n    *,\n    trip_id || ' | ' || CAST(distance_km AS VARCHAR) || ' km [' || status || ']' AS trip_key,\n    ROUND((CASE WHEN duration_s > 0 THEN distance_km / (duration_s / 3600.0) ELSE 0.0 END)::numeric, 1)::double precision AS avg_speed_kmh,\n    ROUND((distance_km * COALESCE(avg_consumption_kwh_100km, 0.0) / 100.0)::numeric, 2)::double precision AS est_kwh,\n    CASE\n      WHEN range_used_km > 0 THEN ROUND((distance_km / CAST(range_used_km AS DOUBLE PRECISION) * 100.0)::numeric, 0)::double precision\n      ELSE NULL\n    END AS range_accuracy_pct\n  FROM trip_summary\n  WHERE (\n    ${min_distance:raw} = 0\n    OR (distance_km >= 0.2 AND duration_s >= 60)\n  )\n),\nsel AS (\n  SELECT * FROM filtered_trips\n  WHERE trip_id = NULLIF(SPLIT_PART('${trip}', ' | ', 1), '')\n  LIMIT 1\n)\nSELECT end_lat AS lat, end_long AS lon, CASE WHEN status = 'In Progress' THEN 'Current' ELSE 'End' END AS point, end_time AS time, end_soc AS soc, end_odo AS odo\nFROM sel\nWHERE end_lat IS NOT NULL AND end_lat != 0",
+          "refId": "C",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Plots the GPS route, start marker, and end/current marker for the selected Trip. Joins all non-zero `position_lat`/`position_long` telemetry points between the Trip's `start_time` and `end_time`.",
+      "title": "Trip Route Map",
+      "type": "geomap"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "fillOpacity": 12,
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 2,
+            "pointShape": "circle",
+            "pointSize": {
+              "fixed": 5,
+              "max": 10,
+              "min": 3
+            },
+            "pointStrokeWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "show": "lines"
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SoC"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "left"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Electric Range"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: km"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "time"
+            },
+            "properties": [
+              {
+                "id": "custom.axisLabel",
+                "value": " "
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 11
+      },
+      "id": 9,
+      "options": {
+        "legend": {
+          "calcs": [
+            "firstNotNull",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "mapping": "manual",
+        "series": [
+          {
+            "frame": {
+              "matcher": {
+                "id": "byIndex",
+                "options": 0
+              }
+            },
+            "x": {
+              "matcher": {
+                "id": "byName",
+                "options": "time"
+              }
+            },
+            "y": {
+              "matcher": {
+                "id": "byName",
+                "options": "SoC"
+              }
+            }
+          },
+          {
+            "frame": {
+              "matcher": {
+                "id": "byIndex",
+                "options": 0
+              }
+            },
+            "x": {
+              "matcher": {
+                "id": "byName",
+                "options": "time"
+              }
+            },
+            "y": {
+              "matcher": {
+                "id": "byName",
+                "options": "Electric Range"
+              }
+            }
+          }
+        ],
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    odo,\n    distance_start,\n    average_speed_start,\n    electric_consumption_start,\n    soc,\n    range_electric,\n    position_lat,\n    position_long,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo,\n    LAST_VALUE(position_lat) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_lat,\n    LAST_VALUE(position_long) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_long,\n    LAST_VALUE(distance_start) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_dist\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nign_events AS (\n  SELECT\n    time,\n    ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START') AS is_active,\n    LAG(ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START')) OVER (ORDER BY time) AS prev_active,\n    ff_soc,\n    ff_range_electric,\n    ff_odo,\n    ff_lat,\n    ff_long\n  FROM telemetry\n  WHERE ignition_state IS NOT NULL\n),\ntransitions AS (\n  SELECT time, is_active, ff_soc, ff_range_electric, ff_odo, ff_lat, ff_long\n  FROM ign_events\n  WHERE (is_active AND NOT COALESCE(prev_active, FALSE))\n     OR (NOT is_active AND COALESCE(prev_active, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_active,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    ff_odo AS start_odo,\n    ff_lat AS start_lat,\n    ff_long AS start_long,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo,\n    LEAD(ff_lat) OVER (ORDER BY time) AS raw_end_lat,\n    LEAD(ff_long) OVER (ORDER BY time) AS raw_end_long\n  FROM transitions\n),\nlatest_state AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_odo AS latest_odo,\n    ff_lat AS latest_lat,\n    ff_long AS latest_long\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\ntrips_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'In Progress' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo,\n    p.start_lat,\n    p.start_long,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_lat ELSE p.raw_end_lat END AS end_lat,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_long ELSE p.raw_end_long END AS end_long\n  FROM paired p\n  CROSS JOIN latest_state l\n  WHERE p.is_active = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\ntrip_points_ff AS (\n  SELECT\n    tb.start_time,\n    tb.end_time,\n    tb.status,\n    tb.start_soc,\n    tb.end_soc,\n    tb.start_range,\n    tb.end_range,\n    tb.start_odo,\n    tb.end_odo,\n    tb.start_lat,\n    tb.start_long,\n    tb.end_lat,\n    tb.end_long,\n    t.time AS point_time,\n    t.ff_dist,\n    LAST_VALUE(t.electric_consumption_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_elec_cons,\n    LAST_VALUE(t.average_speed_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_vehicle_avg_speed\n  FROM trips_base tb\n  LEFT JOIN telemetry t ON t.time >= tb.start_time AND t.time <= tb.end_time\n),\ntrip_points AS (\n  SELECT\n    *,\n    LAG(ff_dist) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_dist\n  FROM trip_points_ff\n),\nraw_trip_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS trip_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    COALESCE(SUM(\n      CASE\n        WHEN prev_dist IS NULL OR ff_dist IS NULL THEN 0.0\n        WHEN ff_dist >= prev_dist THEN ff_dist - prev_dist\n        WHEN ff_dist <= 1.0 AND prev_dist > 1.0 THEN ff_dist\n        ELSE 0.0\n      END\n    ), 0.0) AS raw_dist_km,\n    MAX(start_odo) AS start_odo,\n    MAX(end_odo) AS end_odo,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(start_soc) - MAX(end_soc), 0) AS soc_used,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(start_range) - MAX(end_range), 0) AS range_used_km,\n    ROUND((MAX(trip_elec_cons))::numeric, 1)::double precision AS avg_consumption_kwh_100km,\n    ROUND((MAX(trip_vehicle_avg_speed))::numeric, 1)::double precision AS vehicle_avg_speed_kmh,\n    MAX(start_lat) AS start_lat,\n    MAX(start_long) AS start_long,\n    MAX(end_lat) AS end_lat,\n    MAX(end_long) AS end_long\n  FROM trip_points\n  GROUP BY start_time, end_time, status\n),\ntrip_summary AS (\n  SELECT\n    *,\n    ROUND((CASE\n        WHEN end_odo IS NOT NULL AND start_odo IS NOT NULL AND end_odo >= start_odo THEN\n          CASE\n            WHEN raw_dist_km <= 0.0 THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            WHEN ABS(raw_dist_km - CAST(end_odo - start_odo AS DOUBLE PRECISION)) > GREATEST(2.5, CAST(end_odo - start_odo AS DOUBLE PRECISION) * 0.05) THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            ELSE raw_dist_km\n          END\n        ELSE raw_dist_km\n      END)::numeric, 1)::double precision AS distance_km\n  FROM raw_trip_summary\n),\nfiltered_trips AS (\n  SELECT\n    *,\n    trip_id || ' | ' || CAST(distance_km AS VARCHAR) || ' km [' || status || ']' AS trip_key,\n    ROUND((CASE WHEN duration_s > 0 THEN distance_km / (duration_s / 3600.0) ELSE 0.0 END)::numeric, 1)::double precision AS avg_speed_kmh,\n    ROUND((distance_km * COALESCE(avg_consumption_kwh_100km, 0.0) / 100.0)::numeric, 2)::double precision AS est_kwh,\n    CASE\n      WHEN range_used_km > 0 THEN ROUND((distance_km / CAST(range_used_km AS DOUBLE PRECISION) * 100.0)::numeric, 0)::double precision\n      ELSE NULL\n    END AS range_accuracy_pct\n  FROM trip_summary\n  WHERE (\n    ${min_distance:raw} = 0\n    OR (distance_km >= 0.2 AND duration_s >= 60)\n  )\n),\nsel AS (\n  SELECT * FROM filtered_trips\n  WHERE trip_id = NULLIF(SPLIT_PART('${trip}', ' | ', 1), '')\n  LIMIT 1\n)\nSELECT t.time, t.ff_soc AS \"SoC\", t.ff_range_electric AS \"Electric Range\"\nFROM sel s\nJOIN telemetry t ON t.time >= s.start_time AND t.time <= s.end_time\nWHERE t.ff_soc IS NOT NULL AND t.ff_range_electric IS NOT NULL\nORDER BY t.time ASC",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows how battery SoC (%) and reported electric range (km) evolved during the selected Trip. Joins forward-filled `soc` and `range_electric` points between the Trip's `start_time` and `end_time`.",
+      "title": "Selected Trip: SoC & Electric Range",
+      "type": "xychart"
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": [
+    "mercedes",
+    "trips",
+    "ev"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "mercedes-postgres"
+        },
+        "definition": "SELECT DISTINCT vin FROM vehicle_status WHERE vin IS NOT NULL ORDER BY vin",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Vehicle",
+        "multi": false,
+        "name": "vin",
+        "options": [],
+        "query": "SELECT DISTINCT vin FROM vehicle_status WHERE vin IS NOT NULL ORDER BY vin",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "Trips (>= 0.2 km & >= 1 min)",
+          "value": "1"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Trip Filter",
+        "multi": false,
+        "name": "min_distance",
+        "options": [
+          {
+            "selected": true,
+            "text": "Trips (>= 0.2 km & >= 1 min)",
+            "value": "1"
+          },
+          {
+            "selected": false,
+            "text": "All ignition cycles",
+            "value": "0"
+          }
+        ],
+        "query": "Trips (>= 0.2 km & >= 1 min) : 1,All ignition cycles : 0",
+        "skipUrlSync": false,
+        "type": "custom"
+      },
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "mercedes-postgres"
+        },
+        "definition": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    odo,\n    distance_start,\n    average_speed_start,\n    electric_consumption_start,\n    soc,\n    range_electric,\n    position_lat,\n    position_long,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo,\n    LAST_VALUE(position_lat) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_lat,\n    LAST_VALUE(position_long) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_long,\n    LAST_VALUE(distance_start) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_dist\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nign_events AS (\n  SELECT\n    time,\n    ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START') AS is_active,\n    LAG(ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START')) OVER (ORDER BY time) AS prev_active,\n    ff_soc,\n    ff_range_electric,\n    ff_odo,\n    ff_lat,\n    ff_long\n  FROM telemetry\n  WHERE ignition_state IS NOT NULL\n),\ntransitions AS (\n  SELECT time, is_active, ff_soc, ff_range_electric, ff_odo, ff_lat, ff_long\n  FROM ign_events\n  WHERE (is_active AND NOT COALESCE(prev_active, FALSE))\n     OR (NOT is_active AND COALESCE(prev_active, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_active,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    ff_odo AS start_odo,\n    ff_lat AS start_lat,\n    ff_long AS start_long,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo,\n    LEAD(ff_lat) OVER (ORDER BY time) AS raw_end_lat,\n    LEAD(ff_long) OVER (ORDER BY time) AS raw_end_long\n  FROM transitions\n),\nlatest_state AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_odo AS latest_odo,\n    ff_lat AS latest_lat,\n    ff_long AS latest_long\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\ntrips_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'In Progress' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo,\n    p.start_lat,\n    p.start_long,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_lat ELSE p.raw_end_lat END AS end_lat,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_long ELSE p.raw_end_long END AS end_long\n  FROM paired p\n  CROSS JOIN latest_state l\n  WHERE p.is_active = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\ntrip_points_ff AS (\n  SELECT\n    tb.start_time,\n    tb.end_time,\n    tb.status,\n    tb.start_soc,\n    tb.end_soc,\n    tb.start_range,\n    tb.end_range,\n    tb.start_odo,\n    tb.end_odo,\n    tb.start_lat,\n    tb.start_long,\n    tb.end_lat,\n    tb.end_long,\n    t.time AS point_time,\n    t.ff_dist,\n    LAST_VALUE(t.electric_consumption_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_elec_cons,\n    LAST_VALUE(t.average_speed_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_vehicle_avg_speed\n  FROM trips_base tb\n  LEFT JOIN telemetry t ON t.time >= tb.start_time AND t.time <= tb.end_time\n),\ntrip_points AS (\n  SELECT\n    *,\n    LAG(ff_dist) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_dist\n  FROM trip_points_ff\n),\nraw_trip_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS trip_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    COALESCE(SUM(\n      CASE\n        WHEN prev_dist IS NULL OR ff_dist IS NULL THEN 0.0\n        WHEN ff_dist >= prev_dist THEN ff_dist - prev_dist\n        WHEN ff_dist <= 1.0 AND prev_dist > 1.0 THEN ff_dist\n        ELSE 0.0\n      END\n    ), 0.0) AS raw_dist_km,\n    MAX(start_odo) AS start_odo,\n    MAX(end_odo) AS end_odo,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(start_soc) - MAX(end_soc), 0) AS soc_used,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(start_range) - MAX(end_range), 0) AS range_used_km,\n    ROUND((MAX(trip_elec_cons))::numeric, 1)::double precision AS avg_consumption_kwh_100km,\n    ROUND((MAX(trip_vehicle_avg_speed))::numeric, 1)::double precision AS vehicle_avg_speed_kmh,\n    MAX(start_lat) AS start_lat,\n    MAX(start_long) AS start_long,\n    MAX(end_lat) AS end_lat,\n    MAX(end_long) AS end_long\n  FROM trip_points\n  GROUP BY start_time, end_time, status\n),\ntrip_summary AS (\n  SELECT\n    *,\n    ROUND((CASE\n        WHEN end_odo IS NOT NULL AND start_odo IS NOT NULL AND end_odo >= start_odo THEN\n          CASE\n            WHEN raw_dist_km <= 0.0 THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            WHEN ABS(raw_dist_km - CAST(end_odo - start_odo AS DOUBLE PRECISION)) > GREATEST(2.5, CAST(end_odo - start_odo AS DOUBLE PRECISION) * 0.05) THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            ELSE raw_dist_km\n          END\n        ELSE raw_dist_km\n      END)::numeric, 1)::double precision AS distance_km\n  FROM raw_trip_summary\n),\nfiltered_trips AS (\n  SELECT\n    *,\n    trip_id || ' | ' || CAST(distance_km AS VARCHAR) || ' km [' || status || ']' AS trip_key,\n    ROUND((CASE WHEN duration_s > 0 THEN distance_km / (duration_s / 3600.0) ELSE 0.0 END)::numeric, 1)::double precision AS avg_speed_kmh,\n    ROUND((distance_km * COALESCE(avg_consumption_kwh_100km, 0.0) / 100.0)::numeric, 2)::double precision AS est_kwh,\n    CASE\n      WHEN range_used_km > 0 THEN ROUND((distance_km / CAST(range_used_km AS DOUBLE PRECISION) * 100.0)::numeric, 0)::double precision\n      ELSE NULL\n    END AS range_accuracy_pct\n  FROM trip_summary\n  WHERE (\n    ${min_distance:raw} = 0\n    OR (distance_km >= 0.2 AND duration_s >= 60)\n  )\n)\nSELECT trip_key FROM filtered_trips ORDER BY start_time DESC",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Selected Trip",
+        "multi": false,
+        "name": "trip",
+        "options": [],
+        "query": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    odo,\n    distance_start,\n    average_speed_start,\n    electric_consumption_start,\n    soc,\n    range_electric,\n    position_lat,\n    position_long,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo,\n    LAST_VALUE(position_lat) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_lat,\n    LAST_VALUE(position_long) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_long,\n    LAST_VALUE(distance_start) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_dist\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nign_events AS (\n  SELECT\n    time,\n    ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START') AS is_active,\n    LAG(ignition_state IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START')) OVER (ORDER BY time) AS prev_active,\n    ff_soc,\n    ff_range_electric,\n    ff_odo,\n    ff_lat,\n    ff_long\n  FROM telemetry\n  WHERE ignition_state IS NOT NULL\n),\ntransitions AS (\n  SELECT time, is_active, ff_soc, ff_range_electric, ff_odo, ff_lat, ff_long\n  FROM ign_events\n  WHERE (is_active AND NOT COALESCE(prev_active, FALSE))\n     OR (NOT is_active AND COALESCE(prev_active, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_active,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    ff_odo AS start_odo,\n    ff_lat AS start_lat,\n    ff_long AS start_long,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo,\n    LEAD(ff_lat) OVER (ORDER BY time) AS raw_end_lat,\n    LEAD(ff_long) OVER (ORDER BY time) AS raw_end_long\n  FROM transitions\n),\nlatest_state AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_odo AS latest_odo,\n    ff_lat AS latest_lat,\n    ff_long AS latest_long\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\ntrips_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'In Progress' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo,\n    p.start_lat,\n    p.start_long,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_lat ELSE p.raw_end_lat END AS end_lat,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_long ELSE p.raw_end_long END AS end_long\n  FROM paired p\n  CROSS JOIN latest_state l\n  WHERE p.is_active = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\ntrip_points_ff AS (\n  SELECT\n    tb.start_time,\n    tb.end_time,\n    tb.status,\n    tb.start_soc,\n    tb.end_soc,\n    tb.start_range,\n    tb.end_range,\n    tb.start_odo,\n    tb.end_odo,\n    tb.start_lat,\n    tb.start_long,\n    tb.end_lat,\n    tb.end_long,\n    t.time AS point_time,\n    t.ff_dist,\n    LAST_VALUE(t.electric_consumption_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_elec_cons,\n    LAST_VALUE(t.average_speed_start) IGNORE NULLS OVER (PARTITION BY tb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS trip_vehicle_avg_speed\n  FROM trips_base tb\n  LEFT JOIN telemetry t ON t.time >= tb.start_time AND t.time <= tb.end_time\n),\ntrip_points AS (\n  SELECT\n    *,\n    LAG(ff_dist) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_dist\n  FROM trip_points_ff\n),\nraw_trip_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS trip_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    COALESCE(SUM(\n      CASE\n        WHEN prev_dist IS NULL OR ff_dist IS NULL THEN 0.0\n        WHEN ff_dist >= prev_dist THEN ff_dist - prev_dist\n        WHEN ff_dist <= 1.0 AND prev_dist > 1.0 THEN ff_dist\n        ELSE 0.0\n      END\n    ), 0.0) AS raw_dist_km,\n    MAX(start_odo) AS start_odo,\n    MAX(end_odo) AS end_odo,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(start_soc) - MAX(end_soc), 0) AS soc_used,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(start_range) - MAX(end_range), 0) AS range_used_km,\n    ROUND((MAX(trip_elec_cons))::numeric, 1)::double precision AS avg_consumption_kwh_100km,\n    ROUND((MAX(trip_vehicle_avg_speed))::numeric, 1)::double precision AS vehicle_avg_speed_kmh,\n    MAX(start_lat) AS start_lat,\n    MAX(start_long) AS start_long,\n    MAX(end_lat) AS end_lat,\n    MAX(end_long) AS end_long\n  FROM trip_points\n  GROUP BY start_time, end_time, status\n),\ntrip_summary AS (\n  SELECT\n    *,\n    ROUND((CASE\n        WHEN end_odo IS NOT NULL AND start_odo IS NOT NULL AND end_odo >= start_odo THEN\n          CASE\n            WHEN raw_dist_km <= 0.0 THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            WHEN ABS(raw_dist_km - CAST(end_odo - start_odo AS DOUBLE PRECISION)) > GREATEST(2.5, CAST(end_odo - start_odo AS DOUBLE PRECISION) * 0.05) THEN CAST(end_odo - start_odo AS DOUBLE PRECISION)\n            ELSE raw_dist_km\n          END\n        ELSE raw_dist_km\n      END)::numeric, 1)::double precision AS distance_km\n  FROM raw_trip_summary\n),\nfiltered_trips AS (\n  SELECT\n    *,\n    trip_id || ' | ' || CAST(distance_km AS VARCHAR) || ' km [' || status || ']' AS trip_key,\n    ROUND((CASE WHEN duration_s > 0 THEN distance_km / (duration_s / 3600.0) ELSE 0.0 END)::numeric, 1)::double precision AS avg_speed_kmh,\n    ROUND((distance_km * COALESCE(avg_consumption_kwh_100km, 0.0) / 100.0)::numeric, 2)::double precision AS est_kwh,\n    CASE\n      WHEN range_used_km > 0 THEN ROUND((distance_km / CAST(range_used_km AS DOUBLE PRECISION) * 100.0)::numeric, 0)::double precision\n      ELSE NULL\n    END AS range_accuracy_pct\n  FROM trip_summary\n  WHERE (\n    ${min_distance:raw} = 0\n    OR (distance_km >= 0.2 AND duration_s >= 60)\n  )\n)\nSELECT trip_key FROM filtered_trips ORDER BY start_time DESC",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 0,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Trips",
+  "uid": "mercedes-trips",
+  "version": 1,
+  "weekStart": ""
+}

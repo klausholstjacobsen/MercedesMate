@@ -1,0 +1,961 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Ongoing or latest charging session overview.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Vehicle Status",
+      "tooltip": "Live overview of vehicle state",
+      "type": "link",
+      "url": "/d/mercedes-vehicle-status"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Trips",
+      "tooltip": "Trip log and selected trip telemetry",
+      "type": "link",
+      "url": "/d/mercedes-trips"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Charging Stats",
+      "tooltip": "Historical charging sessions & DC charge curve",
+      "type": "link",
+      "url": "/d/mercedes-charging-stats"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Battery / Range",
+      "tooltip": "Battery health, 100% range, capacity & drain",
+      "type": "link",
+      "url": "/d/mercedes-battery-health"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Efficiency",
+      "tooltip": "Driving efficiency analysis",
+      "type": "link",
+      "url": "/d/mercedes-efficiency"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Parking",
+      "tooltip": "Parked sessions and standby drain",
+      "type": "link",
+      "url": "/d/mercedes-parking"
+    }
+  ],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "Active Charging": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "Active Charging"
+                },
+                "Idle (Last Session)": {
+                  "color": "blue",
+                  "index": 1,
+                  "text": "Idle \u2014 Last Session"
+                },
+                "Idle (No Recent Session)": {
+                  "color": "text",
+                  "index": 2,
+                  "text": "Idle \u2014 No Recent Session"
+                }
+              }
+            }
+          ],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "vertical",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^State$/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    charging_active,\n    charging_status,\n    charging_power,\n    max_soc,\n    soc,\n    range_electric,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(max_soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_max_soc\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nchg_events AS (\n  SELECT\n    time,\n    (\n  COALESCE(ff_chg_active, FALSE)\n  OR ff_chg_status IN (\n    'CHARGINGSTATUS_CHARGING',\n    'CHARGINGSTATUS_FAST_CHARGING',\n    'CHARGINGSTATUS_SLOW_CHARGING',\n    'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n  )\n) AS is_charging,\n    ff_soc,\n    ff_range_electric,\n    ff_max_soc,\n    ff_chg_status,\n    charging_power\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_charging) OVER (ORDER BY time) AS prev_charging\n  FROM chg_events\n),\ntransitions AS (\n  SELECT time, is_charging, ff_soc, ff_range_electric\n  FROM flagged\n  WHERE (is_charging AND NOT COALESCE(prev_charging, FALSE))\n     OR (NOT is_charging AND COALESCE(prev_charging, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_charging,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range\n  FROM transitions\n),\nlatest AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_max_soc AS latest_max_soc,\n    ff_chg_status AS latest_chg_status,\n    charging_power AS latest_power\n  FROM chg_events\n  ORDER BY time DESC\n  LIMIT 1\n),\nchg_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Charging' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_charging = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nchg_points_ff AS (\n  SELECT\n    cb.start_time,\n    cb.end_time,\n    cb.status,\n    cb.start_soc,\n    cb.end_soc,\n    cb.start_range,\n    cb.end_range,\n    t.time AS point_time,\n    t.ff_soc,\n    t.ff_range_electric,\n    t.ff_chg_status,\n    t.ff_max_soc,\n    GREATEST(COALESCE(LAST_VALUE(t.charging_power) IGNORE NULLS OVER (PARTITION BY cb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0.0), 0.0) AS ff_power\n  FROM chg_base cb\n  LEFT JOIN telemetry t ON t.time >= cb.start_time AND t.time <= cb.end_time\n),\nchg_steps AS (\n  SELECT\n    *,\n    LAG(point_time) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_time,\n    LAG(ff_power) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_power\n  FROM chg_points_ff\n),\nchg_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS session_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(end_soc) - MAX(start_soc), 0) AS soc_gained,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(end_range) - MAX(start_range), 0) AS range_gained,\n    ROUND((COALESCE(MAX(ff_power), 0.0))::numeric, 1)::double precision AS peak_power_kw,\n    ROUND((COALESCE(AVG(CASE WHEN ff_power > 0 THEN ff_power END), 0.0))::numeric, 1)::double precision AS avg_power_kw,\n    ROUND((COALESCE(SUM(\n      CASE\n        WHEN prev_time IS NOT NULL THEN ((ff_power + COALESCE(prev_power, ff_power)) / 2.0) * (EXTRACT(EPOCH FROM (point_time - prev_time)) / 3600.0)\n        ELSE 0.0\n      END\n    ), 0.0))::numeric, 2)::double precision AS est_kwh_added,\n    CASE\n      WHEN COALESCE(MAX(ff_power), 0.0) >= 15.0\n        OR BOOL_OR(\n          ff_chg_status IN ('CHARGINGSTATUS_DC_CHARGING_ACTIVE', 'CHARGINGSTATUS_FAST_CHARGING', 'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET')\n        )\n      THEN 'DC'\n      ELSE 'AC'\n    END AS charge_type\n  FROM chg_steps\n  GROUP BY start_time, end_time, status\n),\nfiltered_sessions AS (\n  SELECT\n    *,\n    session_id || ' | ' || charge_type || ' | +' || CAST(soc_gained AS VARCHAR) || '% (' || CAST(peak_power_kw AS VARCHAR) || ' kW)' AS session_key\n  FROM chg_summary\n  WHERE (duration_s >= 120 OR soc_gained >= 1)\n),\nlatest_session AS (\n  SELECT * FROM filtered_sessions\n  ORDER BY start_time DESC\n  LIMIT 1\n)\nSELECT COALESCE(\n  (SELECT CASE WHEN status = 'Charging' THEN 'Active Charging' ELSE 'Idle (Last Session)' END FROM latest_session),\n  'Idle (No Recent Session)'\n) AS \"State\" ",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Indicates whether the vehicle is currently in an active Charging Session or idle after its latest session. Detected from `charging_active` and `charging_status` transitions for Charging Sessions lasting `>= 2 min` or gaining `>= 1%` SoC.",
+      "title": "Session State",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "super-light-blue"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SoC"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Limit"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 4,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "vertical",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    charging_active,\n    charging_status,\n    charging_power,\n    max_soc,\n    soc,\n    range_electric,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(max_soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_max_soc\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nchg_events AS (\n  SELECT\n    time,\n    (\n  COALESCE(ff_chg_active, FALSE)\n  OR ff_chg_status IN (\n    'CHARGINGSTATUS_CHARGING',\n    'CHARGINGSTATUS_FAST_CHARGING',\n    'CHARGINGSTATUS_SLOW_CHARGING',\n    'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n  )\n) AS is_charging,\n    ff_soc,\n    ff_range_electric,\n    ff_max_soc,\n    ff_chg_status,\n    charging_power\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_charging) OVER (ORDER BY time) AS prev_charging\n  FROM chg_events\n),\ntransitions AS (\n  SELECT time, is_charging, ff_soc, ff_range_electric\n  FROM flagged\n  WHERE (is_charging AND NOT COALESCE(prev_charging, FALSE))\n     OR (NOT is_charging AND COALESCE(prev_charging, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_charging,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range\n  FROM transitions\n),\nlatest AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_max_soc AS latest_max_soc,\n    ff_chg_status AS latest_chg_status,\n    charging_power AS latest_power\n  FROM chg_events\n  ORDER BY time DESC\n  LIMIT 1\n),\nchg_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Charging' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_charging = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nchg_points_ff AS (\n  SELECT\n    cb.start_time,\n    cb.end_time,\n    cb.status,\n    cb.start_soc,\n    cb.end_soc,\n    cb.start_range,\n    cb.end_range,\n    t.time AS point_time,\n    t.ff_soc,\n    t.ff_range_electric,\n    t.ff_chg_status,\n    t.ff_max_soc,\n    GREATEST(COALESCE(LAST_VALUE(t.charging_power) IGNORE NULLS OVER (PARTITION BY cb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0.0), 0.0) AS ff_power\n  FROM chg_base cb\n  LEFT JOIN telemetry t ON t.time >= cb.start_time AND t.time <= cb.end_time\n),\nchg_steps AS (\n  SELECT\n    *,\n    LAG(point_time) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_time,\n    LAG(ff_power) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_power\n  FROM chg_points_ff\n),\nchg_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS session_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(end_soc) - MAX(start_soc), 0) AS soc_gained,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(end_range) - MAX(start_range), 0) AS range_gained,\n    ROUND((COALESCE(MAX(ff_power), 0.0))::numeric, 1)::double precision AS peak_power_kw,\n    ROUND((COALESCE(AVG(CASE WHEN ff_power > 0 THEN ff_power END), 0.0))::numeric, 1)::double precision AS avg_power_kw,\n    ROUND((COALESCE(SUM(\n      CASE\n        WHEN prev_time IS NOT NULL THEN ((ff_power + COALESCE(prev_power, ff_power)) / 2.0) * (EXTRACT(EPOCH FROM (point_time - prev_time)) / 3600.0)\n        ELSE 0.0\n      END\n    ), 0.0))::numeric, 2)::double precision AS est_kwh_added,\n    CASE\n      WHEN COALESCE(MAX(ff_power), 0.0) >= 15.0\n        OR BOOL_OR(\n          ff_chg_status IN ('CHARGINGSTATUS_DC_CHARGING_ACTIVE', 'CHARGINGSTATUS_FAST_CHARGING', 'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET')\n        )\n      THEN 'DC'\n      ELSE 'AC'\n    END AS charge_type\n  FROM chg_steps\n  GROUP BY start_time, end_time, status\n),\nfiltered_sessions AS (\n  SELECT\n    *,\n    session_id || ' | ' || charge_type || ' | +' || CAST(soc_gained AS VARCHAR) || '% (' || CAST(peak_power_kw AS VARCHAR) || ' kW)' AS session_key\n  FROM chg_summary\n  WHERE (duration_s >= 120 OR soc_gained >= 1)\n),\nlatest_session AS (\n  SELECT * FROM filtered_sessions\n  ORDER BY start_time DESC\n  LIMIT 1\n)\nSELECT end_soc AS \"SoC\" FROM latest_session",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    charging_active,\n    charging_status,\n    charging_power,\n    max_soc,\n    soc,\n    range_electric,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(max_soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_max_soc\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nchg_events AS (\n  SELECT\n    time,\n    (\n  COALESCE(ff_chg_active, FALSE)\n  OR ff_chg_status IN (\n    'CHARGINGSTATUS_CHARGING',\n    'CHARGINGSTATUS_FAST_CHARGING',\n    'CHARGINGSTATUS_SLOW_CHARGING',\n    'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n  )\n) AS is_charging,\n    ff_soc,\n    ff_range_electric,\n    ff_max_soc,\n    ff_chg_status,\n    charging_power\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_charging) OVER (ORDER BY time) AS prev_charging\n  FROM chg_events\n),\ntransitions AS (\n  SELECT time, is_charging, ff_soc, ff_range_electric\n  FROM flagged\n  WHERE (is_charging AND NOT COALESCE(prev_charging, FALSE))\n     OR (NOT is_charging AND COALESCE(prev_charging, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_charging,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range\n  FROM transitions\n),\nlatest AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_max_soc AS latest_max_soc,\n    ff_chg_status AS latest_chg_status,\n    charging_power AS latest_power\n  FROM chg_events\n  ORDER BY time DESC\n  LIMIT 1\n),\nchg_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Charging' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_charging = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nchg_points_ff AS (\n  SELECT\n    cb.start_time,\n    cb.end_time,\n    cb.status,\n    cb.start_soc,\n    cb.end_soc,\n    cb.start_range,\n    cb.end_range,\n    t.time AS point_time,\n    t.ff_soc,\n    t.ff_range_electric,\n    t.ff_chg_status,\n    t.ff_max_soc,\n    GREATEST(COALESCE(LAST_VALUE(t.charging_power) IGNORE NULLS OVER (PARTITION BY cb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0.0), 0.0) AS ff_power\n  FROM chg_base cb\n  LEFT JOIN telemetry t ON t.time >= cb.start_time AND t.time <= cb.end_time\n),\nchg_steps AS (\n  SELECT\n    *,\n    LAG(point_time) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_time,\n    LAG(ff_power) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_power\n  FROM chg_points_ff\n),\nchg_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS session_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(end_soc) - MAX(start_soc), 0) AS soc_gained,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(end_range) - MAX(start_range), 0) AS range_gained,\n    ROUND((COALESCE(MAX(ff_power), 0.0))::numeric, 1)::double precision AS peak_power_kw,\n    ROUND((COALESCE(AVG(CASE WHEN ff_power > 0 THEN ff_power END), 0.0))::numeric, 1)::double precision AS avg_power_kw,\n    ROUND((COALESCE(SUM(\n      CASE\n        WHEN prev_time IS NOT NULL THEN ((ff_power + COALESCE(prev_power, ff_power)) / 2.0) * (EXTRACT(EPOCH FROM (point_time - prev_time)) / 3600.0)\n        ELSE 0.0\n      END\n    ), 0.0))::numeric, 2)::double precision AS est_kwh_added,\n    CASE\n      WHEN COALESCE(MAX(ff_power), 0.0) >= 15.0\n        OR BOOL_OR(\n          ff_chg_status IN ('CHARGINGSTATUS_DC_CHARGING_ACTIVE', 'CHARGINGSTATUS_FAST_CHARGING', 'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET')\n        )\n      THEN 'DC'\n      ELSE 'AC'\n    END AS charge_type\n  FROM chg_steps\n  GROUP BY start_time, end_time, status\n),\nfiltered_sessions AS (\n  SELECT\n    *,\n    session_id || ' | ' || charge_type || ' | +' || CAST(soc_gained AS VARCHAR) || '% (' || CAST(peak_power_kw AS VARCHAR) || ' kW)' AS session_key\n  FROM chg_summary\n  WHERE (duration_s >= 120 OR soc_gained >= 1)\n),\nlatest_session AS (\n  SELECT * FROM filtered_sessions\n  ORDER BY start_time DESC\n  LIMIT 1\n)\nSELECT latest_max_soc AS \"Limit\" FROM latest",
+          "refId": "B",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows the latest Charging Session's current/ending SoC (%) alongside the configured target charge limit (`max_soc`). Queries the most recent qualifying Charging Session and latest `max_soc`.",
+      "title": "SoC / Limit",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "super-light-blue"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "kwatt",
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Current"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Peak"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 7,
+        "y": 0
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "vertical",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    charging_active,\n    charging_status,\n    charging_power,\n    max_soc,\n    soc,\n    range_electric,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(max_soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_max_soc\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nchg_events AS (\n  SELECT\n    time,\n    (\n  COALESCE(ff_chg_active, FALSE)\n  OR ff_chg_status IN (\n    'CHARGINGSTATUS_CHARGING',\n    'CHARGINGSTATUS_FAST_CHARGING',\n    'CHARGINGSTATUS_SLOW_CHARGING',\n    'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n  )\n) AS is_charging,\n    ff_soc,\n    ff_range_electric,\n    ff_max_soc,\n    ff_chg_status,\n    charging_power\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_charging) OVER (ORDER BY time) AS prev_charging\n  FROM chg_events\n),\ntransitions AS (\n  SELECT time, is_charging, ff_soc, ff_range_electric\n  FROM flagged\n  WHERE (is_charging AND NOT COALESCE(prev_charging, FALSE))\n     OR (NOT is_charging AND COALESCE(prev_charging, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_charging,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range\n  FROM transitions\n),\nlatest AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_max_soc AS latest_max_soc,\n    ff_chg_status AS latest_chg_status,\n    charging_power AS latest_power\n  FROM chg_events\n  ORDER BY time DESC\n  LIMIT 1\n),\nchg_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Charging' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_charging = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nchg_points_ff AS (\n  SELECT\n    cb.start_time,\n    cb.end_time,\n    cb.status,\n    cb.start_soc,\n    cb.end_soc,\n    cb.start_range,\n    cb.end_range,\n    t.time AS point_time,\n    t.ff_soc,\n    t.ff_range_electric,\n    t.ff_chg_status,\n    t.ff_max_soc,\n    GREATEST(COALESCE(LAST_VALUE(t.charging_power) IGNORE NULLS OVER (PARTITION BY cb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0.0), 0.0) AS ff_power\n  FROM chg_base cb\n  LEFT JOIN telemetry t ON t.time >= cb.start_time AND t.time <= cb.end_time\n),\nchg_steps AS (\n  SELECT\n    *,\n    LAG(point_time) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_time,\n    LAG(ff_power) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_power\n  FROM chg_points_ff\n),\nchg_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS session_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(end_soc) - MAX(start_soc), 0) AS soc_gained,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(end_range) - MAX(start_range), 0) AS range_gained,\n    ROUND((COALESCE(MAX(ff_power), 0.0))::numeric, 1)::double precision AS peak_power_kw,\n    ROUND((COALESCE(AVG(CASE WHEN ff_power > 0 THEN ff_power END), 0.0))::numeric, 1)::double precision AS avg_power_kw,\n    ROUND((COALESCE(SUM(\n      CASE\n        WHEN prev_time IS NOT NULL THEN ((ff_power + COALESCE(prev_power, ff_power)) / 2.0) * (EXTRACT(EPOCH FROM (point_time - prev_time)) / 3600.0)\n        ELSE 0.0\n      END\n    ), 0.0))::numeric, 2)::double precision AS est_kwh_added,\n    CASE\n      WHEN COALESCE(MAX(ff_power), 0.0) >= 15.0\n        OR BOOL_OR(\n          ff_chg_status IN ('CHARGINGSTATUS_DC_CHARGING_ACTIVE', 'CHARGINGSTATUS_FAST_CHARGING', 'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET')\n        )\n      THEN 'DC'\n      ELSE 'AC'\n    END AS charge_type\n  FROM chg_steps\n  GROUP BY start_time, end_time, status\n),\nfiltered_sessions AS (\n  SELECT\n    *,\n    session_id || ' | ' || charge_type || ' | +' || CAST(soc_gained AS VARCHAR) || '% (' || CAST(peak_power_kw AS VARCHAR) || ' kW)' AS session_key\n  FROM chg_summary\n  WHERE (duration_s >= 120 OR soc_gained >= 1)\n),\nlatest_session AS (\n  SELECT * FROM filtered_sessions\n  ORDER BY start_time DESC\n  LIMIT 1\n)\nSELECT CASE WHEN ls.status = 'Charging' THEN ROUND((GREATEST(COALESCE(l.latest_power, 0.0), 0.0))::numeric, 1)::double precision ELSE 0.0 END AS \"Current\"\nFROM latest_session ls CROSS JOIN latest l",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    charging_active,\n    charging_status,\n    charging_power,\n    max_soc,\n    soc,\n    range_electric,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(max_soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_max_soc\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nchg_events AS (\n  SELECT\n    time,\n    (\n  COALESCE(ff_chg_active, FALSE)\n  OR ff_chg_status IN (\n    'CHARGINGSTATUS_CHARGING',\n    'CHARGINGSTATUS_FAST_CHARGING',\n    'CHARGINGSTATUS_SLOW_CHARGING',\n    'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n  )\n) AS is_charging,\n    ff_soc,\n    ff_range_electric,\n    ff_max_soc,\n    ff_chg_status,\n    charging_power\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_charging) OVER (ORDER BY time) AS prev_charging\n  FROM chg_events\n),\ntransitions AS (\n  SELECT time, is_charging, ff_soc, ff_range_electric\n  FROM flagged\n  WHERE (is_charging AND NOT COALESCE(prev_charging, FALSE))\n     OR (NOT is_charging AND COALESCE(prev_charging, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_charging,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range\n  FROM transitions\n),\nlatest AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_max_soc AS latest_max_soc,\n    ff_chg_status AS latest_chg_status,\n    charging_power AS latest_power\n  FROM chg_events\n  ORDER BY time DESC\n  LIMIT 1\n),\nchg_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Charging' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_charging = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nchg_points_ff AS (\n  SELECT\n    cb.start_time,\n    cb.end_time,\n    cb.status,\n    cb.start_soc,\n    cb.end_soc,\n    cb.start_range,\n    cb.end_range,\n    t.time AS point_time,\n    t.ff_soc,\n    t.ff_range_electric,\n    t.ff_chg_status,\n    t.ff_max_soc,\n    GREATEST(COALESCE(LAST_VALUE(t.charging_power) IGNORE NULLS OVER (PARTITION BY cb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0.0), 0.0) AS ff_power\n  FROM chg_base cb\n  LEFT JOIN telemetry t ON t.time >= cb.start_time AND t.time <= cb.end_time\n),\nchg_steps AS (\n  SELECT\n    *,\n    LAG(point_time) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_time,\n    LAG(ff_power) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_power\n  FROM chg_points_ff\n),\nchg_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS session_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(end_soc) - MAX(start_soc), 0) AS soc_gained,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(end_range) - MAX(start_range), 0) AS range_gained,\n    ROUND((COALESCE(MAX(ff_power), 0.0))::numeric, 1)::double precision AS peak_power_kw,\n    ROUND((COALESCE(AVG(CASE WHEN ff_power > 0 THEN ff_power END), 0.0))::numeric, 1)::double precision AS avg_power_kw,\n    ROUND((COALESCE(SUM(\n      CASE\n        WHEN prev_time IS NOT NULL THEN ((ff_power + COALESCE(prev_power, ff_power)) / 2.0) * (EXTRACT(EPOCH FROM (point_time - prev_time)) / 3600.0)\n        ELSE 0.0\n      END\n    ), 0.0))::numeric, 2)::double precision AS est_kwh_added,\n    CASE\n      WHEN COALESCE(MAX(ff_power), 0.0) >= 15.0\n        OR BOOL_OR(\n          ff_chg_status IN ('CHARGINGSTATUS_DC_CHARGING_ACTIVE', 'CHARGINGSTATUS_FAST_CHARGING', 'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET')\n        )\n      THEN 'DC'\n      ELSE 'AC'\n    END AS charge_type\n  FROM chg_steps\n  GROUP BY start_time, end_time, status\n),\nfiltered_sessions AS (\n  SELECT\n    *,\n    session_id || ' | ' || charge_type || ' | +' || CAST(soc_gained AS VARCHAR) || '% (' || CAST(peak_power_kw AS VARCHAR) || ' kW)' AS session_key\n  FROM chg_summary\n  WHERE (duration_s >= 120 OR soc_gained >= 1)\n),\nlatest_session AS (\n  SELECT * FROM filtered_sessions\n  ORDER BY start_time DESC\n  LIMIT 1\n)\nSELECT peak_power_kw AS \"Peak\" FROM latest_session",
+          "refId": "B",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows live charging power (kW, or `0` when idle) and peak power reached during the latest Charging Session. Uses the latest non-negative `charging_power` when active and `MAX(charging_power)` over the session.",
+      "title": "Power (Current / Peak)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "super-light-blue"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix: km",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 11,
+        "y": 0
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    charging_active,\n    charging_status,\n    charging_power,\n    max_soc,\n    soc,\n    range_electric,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(max_soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_max_soc\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nchg_events AS (\n  SELECT\n    time,\n    (\n  COALESCE(ff_chg_active, FALSE)\n  OR ff_chg_status IN (\n    'CHARGINGSTATUS_CHARGING',\n    'CHARGINGSTATUS_FAST_CHARGING',\n    'CHARGINGSTATUS_SLOW_CHARGING',\n    'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n  )\n) AS is_charging,\n    ff_soc,\n    ff_range_electric,\n    ff_max_soc,\n    ff_chg_status,\n    charging_power\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_charging) OVER (ORDER BY time) AS prev_charging\n  FROM chg_events\n),\ntransitions AS (\n  SELECT time, is_charging, ff_soc, ff_range_electric\n  FROM flagged\n  WHERE (is_charging AND NOT COALESCE(prev_charging, FALSE))\n     OR (NOT is_charging AND COALESCE(prev_charging, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_charging,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range\n  FROM transitions\n),\nlatest AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_max_soc AS latest_max_soc,\n    ff_chg_status AS latest_chg_status,\n    charging_power AS latest_power\n  FROM chg_events\n  ORDER BY time DESC\n  LIMIT 1\n),\nchg_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Charging' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_charging = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nchg_points_ff AS (\n  SELECT\n    cb.start_time,\n    cb.end_time,\n    cb.status,\n    cb.start_soc,\n    cb.end_soc,\n    cb.start_range,\n    cb.end_range,\n    t.time AS point_time,\n    t.ff_soc,\n    t.ff_range_electric,\n    t.ff_chg_status,\n    t.ff_max_soc,\n    GREATEST(COALESCE(LAST_VALUE(t.charging_power) IGNORE NULLS OVER (PARTITION BY cb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0.0), 0.0) AS ff_power\n  FROM chg_base cb\n  LEFT JOIN telemetry t ON t.time >= cb.start_time AND t.time <= cb.end_time\n),\nchg_steps AS (\n  SELECT\n    *,\n    LAG(point_time) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_time,\n    LAG(ff_power) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_power\n  FROM chg_points_ff\n),\nchg_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS session_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(end_soc) - MAX(start_soc), 0) AS soc_gained,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(end_range) - MAX(start_range), 0) AS range_gained,\n    ROUND((COALESCE(MAX(ff_power), 0.0))::numeric, 1)::double precision AS peak_power_kw,\n    ROUND((COALESCE(AVG(CASE WHEN ff_power > 0 THEN ff_power END), 0.0))::numeric, 1)::double precision AS avg_power_kw,\n    ROUND((COALESCE(SUM(\n      CASE\n        WHEN prev_time IS NOT NULL THEN ((ff_power + COALESCE(prev_power, ff_power)) / 2.0) * (EXTRACT(EPOCH FROM (point_time - prev_time)) / 3600.0)\n        ELSE 0.0\n      END\n    ), 0.0))::numeric, 2)::double precision AS est_kwh_added,\n    CASE\n      WHEN COALESCE(MAX(ff_power), 0.0) >= 15.0\n        OR BOOL_OR(\n          ff_chg_status IN ('CHARGINGSTATUS_DC_CHARGING_ACTIVE', 'CHARGINGSTATUS_FAST_CHARGING', 'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET')\n        )\n      THEN 'DC'\n      ELSE 'AC'\n    END AS charge_type\n  FROM chg_steps\n  GROUP BY start_time, end_time, status\n),\nfiltered_sessions AS (\n  SELECT\n    *,\n    session_id || ' | ' || charge_type || ' | +' || CAST(soc_gained AS VARCHAR) || '% (' || CAST(peak_power_kw AS VARCHAR) || ' kW)' AS session_key\n  FROM chg_summary\n  WHERE (duration_s >= 120 OR soc_gained >= 1)\n),\nlatest_session AS (\n  SELECT * FROM filtered_sessions\n  ORDER BY start_time DESC\n  LIMIT 1\n)\nSELECT range_gained FROM latest_session",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows the electric range added (km) during the latest Charging Session. Calculated as `end_range - start_range` between the session's start and end/latest telemetry.",
+      "title": "Range Gained",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "kwatth",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 14,
+        "y": 0
+      },
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    charging_active,\n    charging_status,\n    charging_power,\n    max_soc,\n    soc,\n    range_electric,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(max_soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_max_soc\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nchg_events AS (\n  SELECT\n    time,\n    (\n  COALESCE(ff_chg_active, FALSE)\n  OR ff_chg_status IN (\n    'CHARGINGSTATUS_CHARGING',\n    'CHARGINGSTATUS_FAST_CHARGING',\n    'CHARGINGSTATUS_SLOW_CHARGING',\n    'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n  )\n) AS is_charging,\n    ff_soc,\n    ff_range_electric,\n    ff_max_soc,\n    ff_chg_status,\n    charging_power\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_charging) OVER (ORDER BY time) AS prev_charging\n  FROM chg_events\n),\ntransitions AS (\n  SELECT time, is_charging, ff_soc, ff_range_electric\n  FROM flagged\n  WHERE (is_charging AND NOT COALESCE(prev_charging, FALSE))\n     OR (NOT is_charging AND COALESCE(prev_charging, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_charging,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range\n  FROM transitions\n),\nlatest AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_max_soc AS latest_max_soc,\n    ff_chg_status AS latest_chg_status,\n    charging_power AS latest_power\n  FROM chg_events\n  ORDER BY time DESC\n  LIMIT 1\n),\nchg_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Charging' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_charging = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nchg_points_ff AS (\n  SELECT\n    cb.start_time,\n    cb.end_time,\n    cb.status,\n    cb.start_soc,\n    cb.end_soc,\n    cb.start_range,\n    cb.end_range,\n    t.time AS point_time,\n    t.ff_soc,\n    t.ff_range_electric,\n    t.ff_chg_status,\n    t.ff_max_soc,\n    GREATEST(COALESCE(LAST_VALUE(t.charging_power) IGNORE NULLS OVER (PARTITION BY cb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0.0), 0.0) AS ff_power\n  FROM chg_base cb\n  LEFT JOIN telemetry t ON t.time >= cb.start_time AND t.time <= cb.end_time\n),\nchg_steps AS (\n  SELECT\n    *,\n    LAG(point_time) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_time,\n    LAG(ff_power) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_power\n  FROM chg_points_ff\n),\nchg_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS session_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(end_soc) - MAX(start_soc), 0) AS soc_gained,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(end_range) - MAX(start_range), 0) AS range_gained,\n    ROUND((COALESCE(MAX(ff_power), 0.0))::numeric, 1)::double precision AS peak_power_kw,\n    ROUND((COALESCE(AVG(CASE WHEN ff_power > 0 THEN ff_power END), 0.0))::numeric, 1)::double precision AS avg_power_kw,\n    ROUND((COALESCE(SUM(\n      CASE\n        WHEN prev_time IS NOT NULL THEN ((ff_power + COALESCE(prev_power, ff_power)) / 2.0) * (EXTRACT(EPOCH FROM (point_time - prev_time)) / 3600.0)\n        ELSE 0.0\n      END\n    ), 0.0))::numeric, 2)::double precision AS est_kwh_added,\n    CASE\n      WHEN COALESCE(MAX(ff_power), 0.0) >= 15.0\n        OR BOOL_OR(\n          ff_chg_status IN ('CHARGINGSTATUS_DC_CHARGING_ACTIVE', 'CHARGINGSTATUS_FAST_CHARGING', 'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET')\n        )\n      THEN 'DC'\n      ELSE 'AC'\n    END AS charge_type\n  FROM chg_steps\n  GROUP BY start_time, end_time, status\n),\nfiltered_sessions AS (\n  SELECT\n    *,\n    session_id || ' | ' || charge_type || ' | +' || CAST(soc_gained AS VARCHAR) || '% (' || CAST(peak_power_kw AS VARCHAR) || ' kW)' AS session_key\n  FROM chg_summary\n  WHERE (duration_s >= 120 OR soc_gained >= 1)\n),\nlatest_session AS (\n  SELECT * FROM filtered_sessions\n  ORDER BY start_time DESC\n  LIMIT 1\n)\nSELECT est_kwh_added FROM latest_session",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows estimated energy delivered to the battery (kWh) during the latest Charging Session. Calculated via trapezoidal integration of forward-filled `charging_power` over time: `SUM(((P_i + P_{i-1}) / 2) * \u0394t_hours)`.",
+      "title": "Est. Energy Added",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "s",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 17,
+        "y": 0
+      },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    charging_active,\n    charging_status,\n    charging_power,\n    max_soc,\n    soc,\n    range_electric,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(max_soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_max_soc\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nchg_events AS (\n  SELECT\n    time,\n    (\n  COALESCE(ff_chg_active, FALSE)\n  OR ff_chg_status IN (\n    'CHARGINGSTATUS_CHARGING',\n    'CHARGINGSTATUS_FAST_CHARGING',\n    'CHARGINGSTATUS_SLOW_CHARGING',\n    'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n  )\n) AS is_charging,\n    ff_soc,\n    ff_range_electric,\n    ff_max_soc,\n    ff_chg_status,\n    charging_power\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_charging) OVER (ORDER BY time) AS prev_charging\n  FROM chg_events\n),\ntransitions AS (\n  SELECT time, is_charging, ff_soc, ff_range_electric\n  FROM flagged\n  WHERE (is_charging AND NOT COALESCE(prev_charging, FALSE))\n     OR (NOT is_charging AND COALESCE(prev_charging, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_charging,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range\n  FROM transitions\n),\nlatest AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_max_soc AS latest_max_soc,\n    ff_chg_status AS latest_chg_status,\n    charging_power AS latest_power\n  FROM chg_events\n  ORDER BY time DESC\n  LIMIT 1\n),\nchg_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Charging' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_charging = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nchg_points_ff AS (\n  SELECT\n    cb.start_time,\n    cb.end_time,\n    cb.status,\n    cb.start_soc,\n    cb.end_soc,\n    cb.start_range,\n    cb.end_range,\n    t.time AS point_time,\n    t.ff_soc,\n    t.ff_range_electric,\n    t.ff_chg_status,\n    t.ff_max_soc,\n    GREATEST(COALESCE(LAST_VALUE(t.charging_power) IGNORE NULLS OVER (PARTITION BY cb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0.0), 0.0) AS ff_power\n  FROM chg_base cb\n  LEFT JOIN telemetry t ON t.time >= cb.start_time AND t.time <= cb.end_time\n),\nchg_steps AS (\n  SELECT\n    *,\n    LAG(point_time) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_time,\n    LAG(ff_power) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_power\n  FROM chg_points_ff\n),\nchg_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS session_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(end_soc) - MAX(start_soc), 0) AS soc_gained,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(end_range) - MAX(start_range), 0) AS range_gained,\n    ROUND((COALESCE(MAX(ff_power), 0.0))::numeric, 1)::double precision AS peak_power_kw,\n    ROUND((COALESCE(AVG(CASE WHEN ff_power > 0 THEN ff_power END), 0.0))::numeric, 1)::double precision AS avg_power_kw,\n    ROUND((COALESCE(SUM(\n      CASE\n        WHEN prev_time IS NOT NULL THEN ((ff_power + COALESCE(prev_power, ff_power)) / 2.0) * (EXTRACT(EPOCH FROM (point_time - prev_time)) / 3600.0)\n        ELSE 0.0\n      END\n    ), 0.0))::numeric, 2)::double precision AS est_kwh_added,\n    CASE\n      WHEN COALESCE(MAX(ff_power), 0.0) >= 15.0\n        OR BOOL_OR(\n          ff_chg_status IN ('CHARGINGSTATUS_DC_CHARGING_ACTIVE', 'CHARGINGSTATUS_FAST_CHARGING', 'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET')\n        )\n      THEN 'DC'\n      ELSE 'AC'\n    END AS charge_type\n  FROM chg_steps\n  GROUP BY start_time, end_time, status\n),\nfiltered_sessions AS (\n  SELECT\n    *,\n    session_id || ' | ' || charge_type || ' | +' || CAST(soc_gained AS VARCHAR) || '% (' || CAST(peak_power_kw AS VARCHAR) || ' kW)' AS session_key\n  FROM chg_summary\n  WHERE (duration_s >= 120 OR soc_gained >= 1)\n),\nlatest_session AS (\n  SELECT * FROM filtered_sessions\n  ORDER BY start_time DESC\n  LIMIT 1\n)\nSELECT duration_s FROM latest_session",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows the elapsed duration of the active or most recent Charging Session. Calculated as `end_time - start_time` (using current time if still charging).",
+      "title": "Duration",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 0
+      },
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^est_end$/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    charging_active,\n    charging_status,\n    charging_power,\n    max_soc,\n    soc,\n    range_electric,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(max_soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_max_soc\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nchg_events AS (\n  SELECT\n    time,\n    (\n  COALESCE(ff_chg_active, FALSE)\n  OR ff_chg_status IN (\n    'CHARGINGSTATUS_CHARGING',\n    'CHARGINGSTATUS_FAST_CHARGING',\n    'CHARGINGSTATUS_SLOW_CHARGING',\n    'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n  )\n) AS is_charging,\n    ff_soc,\n    ff_range_electric,\n    ff_max_soc,\n    ff_chg_status,\n    charging_power\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_charging) OVER (ORDER BY time) AS prev_charging\n  FROM chg_events\n),\ntransitions AS (\n  SELECT time, is_charging, ff_soc, ff_range_electric\n  FROM flagged\n  WHERE (is_charging AND NOT COALESCE(prev_charging, FALSE))\n     OR (NOT is_charging AND COALESCE(prev_charging, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_charging,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range\n  FROM transitions\n),\nlatest AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_max_soc AS latest_max_soc,\n    ff_chg_status AS latest_chg_status,\n    charging_power AS latest_power\n  FROM chg_events\n  ORDER BY time DESC\n  LIMIT 1\n),\nchg_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Charging' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_charging = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nchg_points_ff AS (\n  SELECT\n    cb.start_time,\n    cb.end_time,\n    cb.status,\n    cb.start_soc,\n    cb.end_soc,\n    cb.start_range,\n    cb.end_range,\n    t.time AS point_time,\n    t.ff_soc,\n    t.ff_range_electric,\n    t.ff_chg_status,\n    t.ff_max_soc,\n    GREATEST(COALESCE(LAST_VALUE(t.charging_power) IGNORE NULLS OVER (PARTITION BY cb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0.0), 0.0) AS ff_power\n  FROM chg_base cb\n  LEFT JOIN telemetry t ON t.time >= cb.start_time AND t.time <= cb.end_time\n),\nchg_steps AS (\n  SELECT\n    *,\n    LAG(point_time) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_time,\n    LAG(ff_power) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_power\n  FROM chg_points_ff\n),\nchg_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS session_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(end_soc) - MAX(start_soc), 0) AS soc_gained,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(end_range) - MAX(start_range), 0) AS range_gained,\n    ROUND((COALESCE(MAX(ff_power), 0.0))::numeric, 1)::double precision AS peak_power_kw,\n    ROUND((COALESCE(AVG(CASE WHEN ff_power > 0 THEN ff_power END), 0.0))::numeric, 1)::double precision AS avg_power_kw,\n    ROUND((COALESCE(SUM(\n      CASE\n        WHEN prev_time IS NOT NULL THEN ((ff_power + COALESCE(prev_power, ff_power)) / 2.0) * (EXTRACT(EPOCH FROM (point_time - prev_time)) / 3600.0)\n        ELSE 0.0\n      END\n    ), 0.0))::numeric, 2)::double precision AS est_kwh_added,\n    CASE\n      WHEN COALESCE(MAX(ff_power), 0.0) >= 15.0\n        OR BOOL_OR(\n          ff_chg_status IN ('CHARGINGSTATUS_DC_CHARGING_ACTIVE', 'CHARGINGSTATUS_FAST_CHARGING', 'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET')\n        )\n      THEN 'DC'\n      ELSE 'AC'\n    END AS charge_type\n  FROM chg_steps\n  GROUP BY start_time, end_time, status\n),\nfiltered_sessions AS (\n  SELECT\n    *,\n    session_id || ' | ' || charge_type || ' | +' || CAST(soc_gained AS VARCHAR) || '% (' || CAST(peak_power_kw AS VARCHAR) || ' kW)' AS session_key\n  FROM chg_summary\n  WHERE (duration_s >= 120 OR soc_gained >= 1)\n),\nlatest_session AS (\n  SELECT * FROM filtered_sessions\n  ORDER BY start_time DESC\n  LIMIT 1\n)\nSELECT\n  CASE\n    WHEN ls.status = 'Charging' AND ls.soc_gained > 0 AND ls.duration_s > 0 AND l.latest_max_soc > ls.end_soc\n      THEN to_char((to_timestamp(CAST(EXTRACT(EPOCH FROM ls.end_time) + ROUND(((l.latest_max_soc - ls.end_soc) * (ls.duration_s / CAST(ls.soc_gained AS DOUBLE PRECISION)))::numeric, 0)::double precision AS BIGINT))) AT TIME ZONE 'UTC', 'HH24:MI') || ' UTC'\n    ELSE '\u2014'\n  END AS est_end\nFROM latest_session ls\nCROSS JOIN latest l",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Estimates when an active Charging Session will reach the target `max_soc` (UTC). Extrapolates linearly from the session's average SoC gain rate: `end_time + (max_soc - end_soc) * (duration_s / soc_gained)`.",
+      "title": "Predicted End Time",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": true,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SoC"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "left"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Electric Range"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: km"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 17,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "id": 8,
+      "options": {
+        "legend": {
+          "calcs": [
+            "firstNotNull",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "time_series",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    charging_active,\n    charging_status,\n    charging_power,\n    max_soc,\n    soc,\n    range_electric,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(max_soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_max_soc\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nchg_events AS (\n  SELECT\n    time,\n    (\n  COALESCE(ff_chg_active, FALSE)\n  OR ff_chg_status IN (\n    'CHARGINGSTATUS_CHARGING',\n    'CHARGINGSTATUS_FAST_CHARGING',\n    'CHARGINGSTATUS_SLOW_CHARGING',\n    'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n  )\n) AS is_charging,\n    ff_soc,\n    ff_range_electric,\n    ff_max_soc,\n    ff_chg_status,\n    charging_power\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_charging) OVER (ORDER BY time) AS prev_charging\n  FROM chg_events\n),\ntransitions AS (\n  SELECT time, is_charging, ff_soc, ff_range_electric\n  FROM flagged\n  WHERE (is_charging AND NOT COALESCE(prev_charging, FALSE))\n     OR (NOT is_charging AND COALESCE(prev_charging, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_charging,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range\n  FROM transitions\n),\nlatest AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_max_soc AS latest_max_soc,\n    ff_chg_status AS latest_chg_status,\n    charging_power AS latest_power\n  FROM chg_events\n  ORDER BY time DESC\n  LIMIT 1\n),\nchg_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Charging' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_charging = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nchg_points_ff AS (\n  SELECT\n    cb.start_time,\n    cb.end_time,\n    cb.status,\n    cb.start_soc,\n    cb.end_soc,\n    cb.start_range,\n    cb.end_range,\n    t.time AS point_time,\n    t.ff_soc,\n    t.ff_range_electric,\n    t.ff_chg_status,\n    t.ff_max_soc,\n    GREATEST(COALESCE(LAST_VALUE(t.charging_power) IGNORE NULLS OVER (PARTITION BY cb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0.0), 0.0) AS ff_power\n  FROM chg_base cb\n  LEFT JOIN telemetry t ON t.time >= cb.start_time AND t.time <= cb.end_time\n),\nchg_steps AS (\n  SELECT\n    *,\n    LAG(point_time) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_time,\n    LAG(ff_power) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_power\n  FROM chg_points_ff\n),\nchg_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS session_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(end_soc) - MAX(start_soc), 0) AS soc_gained,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(end_range) - MAX(start_range), 0) AS range_gained,\n    ROUND((COALESCE(MAX(ff_power), 0.0))::numeric, 1)::double precision AS peak_power_kw,\n    ROUND((COALESCE(AVG(CASE WHEN ff_power > 0 THEN ff_power END), 0.0))::numeric, 1)::double precision AS avg_power_kw,\n    ROUND((COALESCE(SUM(\n      CASE\n        WHEN prev_time IS NOT NULL THEN ((ff_power + COALESCE(prev_power, ff_power)) / 2.0) * (EXTRACT(EPOCH FROM (point_time - prev_time)) / 3600.0)\n        ELSE 0.0\n      END\n    ), 0.0))::numeric, 2)::double precision AS est_kwh_added,\n    CASE\n      WHEN COALESCE(MAX(ff_power), 0.0) >= 15.0\n        OR BOOL_OR(\n          ff_chg_status IN ('CHARGINGSTATUS_DC_CHARGING_ACTIVE', 'CHARGINGSTATUS_FAST_CHARGING', 'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET')\n        )\n      THEN 'DC'\n      ELSE 'AC'\n    END AS charge_type\n  FROM chg_steps\n  GROUP BY start_time, end_time, status\n),\nfiltered_sessions AS (\n  SELECT\n    *,\n    session_id || ' | ' || charge_type || ' | +' || CAST(soc_gained AS VARCHAR) || '% (' || CAST(peak_power_kw AS VARCHAR) || ' kW)' AS session_key\n  FROM chg_summary\n  WHERE (duration_s >= 120 OR soc_gained >= 1)\n),\nlatest_session AS (\n  SELECT * FROM filtered_sessions\n  ORDER BY start_time DESC\n  LIMIT 1\n)\nSELECT p.point_time AS time, p.ff_soc AS \"SoC\", p.ff_range_electric AS \"Electric Range\"\nFROM latest_session ls\nJOIN chg_points_ff p ON p.start_time = ls.start_time\nORDER BY p.point_time ASC",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Plots SoC (%) and reported electric range (km) throughout the active or most recent Charging Session. Uses forward-filled `soc` and `range_electric` points between `start_time` and `end_time`.",
+      "title": "Session: SoC & Electric Range Over Time",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 12,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": true,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "kwatt"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Charging Power"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 17,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "id": 9,
+      "options": {
+        "legend": {
+          "calcs": [
+            "mean",
+            "max",
+            "lastNotNull"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "time_series",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    charging_active,\n    charging_status,\n    charging_power,\n    max_soc,\n    soc,\n    range_electric,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(range_electric) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_range_electric,\n    LAST_VALUE(max_soc) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_max_soc\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nchg_events AS (\n  SELECT\n    time,\n    (\n  COALESCE(ff_chg_active, FALSE)\n  OR ff_chg_status IN (\n    'CHARGINGSTATUS_CHARGING',\n    'CHARGINGSTATUS_FAST_CHARGING',\n    'CHARGINGSTATUS_SLOW_CHARGING',\n    'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n    'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n    'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n  )\n) AS is_charging,\n    ff_soc,\n    ff_range_electric,\n    ff_max_soc,\n    ff_chg_status,\n    charging_power\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_charging) OVER (ORDER BY time) AS prev_charging\n  FROM chg_events\n),\ntransitions AS (\n  SELECT time, is_charging, ff_soc, ff_range_electric\n  FROM flagged\n  WHERE (is_charging AND NOT COALESCE(prev_charging, FALSE))\n     OR (NOT is_charging AND COALESCE(prev_charging, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_charging,\n    ff_soc AS start_soc,\n    ff_range_electric AS start_range,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_range_electric) OVER (ORDER BY time) AS raw_end_range\n  FROM transitions\n),\nlatest AS (\n  SELECT\n    ff_soc AS latest_soc,\n    ff_range_electric AS latest_range,\n    ff_max_soc AS latest_max_soc,\n    ff_chg_status AS latest_chg_status,\n    charging_power AS latest_power\n  FROM chg_events\n  ORDER BY time DESC\n  LIMIT 1\n),\nchg_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Charging' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_range,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_range ELSE p.raw_end_range END AS end_range\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_charging = TRUE\n    AND p.start_time >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nchg_points_ff AS (\n  SELECT\n    cb.start_time,\n    cb.end_time,\n    cb.status,\n    cb.start_soc,\n    cb.end_soc,\n    cb.start_range,\n    cb.end_range,\n    t.time AS point_time,\n    t.ff_soc,\n    t.ff_range_electric,\n    t.ff_chg_status,\n    t.ff_max_soc,\n    GREATEST(COALESCE(LAST_VALUE(t.charging_power) IGNORE NULLS OVER (PARTITION BY cb.start_time ORDER BY t.time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW), 0.0), 0.0) AS ff_power\n  FROM chg_base cb\n  LEFT JOIN telemetry t ON t.time >= cb.start_time AND t.time <= cb.end_time\n),\nchg_steps AS (\n  SELECT\n    *,\n    LAG(point_time) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_time,\n    LAG(ff_power) OVER (PARTITION BY start_time ORDER BY point_time) AS prev_power\n  FROM chg_points_ff\n),\nchg_summary AS (\n  SELECT\n    to_char((start_time) AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS') AS session_id,\n    start_time,\n    end_time,\n    status,\n    EXTRACT(EPOCH FROM (end_time - start_time)) AS duration_s,\n    MAX(start_soc) AS start_soc,\n    MAX(end_soc) AS end_soc,\n    COALESCE(MAX(end_soc) - MAX(start_soc), 0) AS soc_gained,\n    MAX(start_range) AS start_range,\n    MAX(end_range) AS end_range,\n    COALESCE(MAX(end_range) - MAX(start_range), 0) AS range_gained,\n    ROUND((COALESCE(MAX(ff_power), 0.0))::numeric, 1)::double precision AS peak_power_kw,\n    ROUND((COALESCE(AVG(CASE WHEN ff_power > 0 THEN ff_power END), 0.0))::numeric, 1)::double precision AS avg_power_kw,\n    ROUND((COALESCE(SUM(\n      CASE\n        WHEN prev_time IS NOT NULL THEN ((ff_power + COALESCE(prev_power, ff_power)) / 2.0) * (EXTRACT(EPOCH FROM (point_time - prev_time)) / 3600.0)\n        ELSE 0.0\n      END\n    ), 0.0))::numeric, 2)::double precision AS est_kwh_added,\n    CASE\n      WHEN COALESCE(MAX(ff_power), 0.0) >= 15.0\n        OR BOOL_OR(\n          ff_chg_status IN ('CHARGINGSTATUS_DC_CHARGING_ACTIVE', 'CHARGINGSTATUS_FAST_CHARGING', 'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET')\n        )\n      THEN 'DC'\n      ELSE 'AC'\n    END AS charge_type\n  FROM chg_steps\n  GROUP BY start_time, end_time, status\n),\nfiltered_sessions AS (\n  SELECT\n    *,\n    session_id || ' | ' || charge_type || ' | +' || CAST(soc_gained AS VARCHAR) || '% (' || CAST(peak_power_kw AS VARCHAR) || ' kW)' AS session_key\n  FROM chg_summary\n  WHERE (duration_s >= 120 OR soc_gained >= 1)\n),\nlatest_session AS (\n  SELECT * FROM filtered_sessions\n  ORDER BY start_time DESC\n  LIMIT 1\n)\nSELECT p.point_time AS time, p.ff_power AS \"Charging Power\"\nFROM latest_session ls\nJOIN chg_points_ff p ON p.start_time = ls.start_time\nORDER BY p.point_time ASC",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Plots charging power (kW) throughout the active or most recent Charging Session. Uses forward-filled, non-negative `charging_power` points between `start_time` and `end_time`.",
+      "title": "Session: Charging Power Over Time",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": [
+    "mercedes",
+    "charging",
+    "live"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "mercedes-postgres"
+        },
+        "definition": "SELECT DISTINCT vin FROM vehicle_status WHERE vin IS NOT NULL ORDER BY vin",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Vehicle",
+        "multi": false,
+        "name": "vin",
+        "options": [],
+        "query": "SELECT DISTINCT vin FROM vehicle_status WHERE vin IS NOT NULL ORDER BY vin",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Charging",
+  "uid": "mercedes-charging",
+  "version": 1,
+  "weekStart": ""
+}

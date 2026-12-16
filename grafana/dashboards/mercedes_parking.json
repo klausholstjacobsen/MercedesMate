@@ -1,0 +1,819 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Parking sessions and SoC lost while parked.",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Vehicle Status",
+      "tooltip": "Live overview of vehicle state",
+      "type": "link",
+      "url": "/d/mercedes-vehicle-status"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Trips",
+      "tooltip": "Trip log and selected trip telemetry",
+      "type": "link",
+      "url": "/d/mercedes-trips"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Charging",
+      "tooltip": "Active or most recent charging session",
+      "type": "link",
+      "url": "/d/mercedes-charging"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Charging Stats",
+      "tooltip": "Historical charging sessions & DC charge curve",
+      "type": "link",
+      "url": "/d/mercedes-charging-stats"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Battery / Range",
+      "tooltip": "Battery health, 100% range, capacity & drain",
+      "type": "link",
+      "url": "/d/mercedes-battery-health"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Efficiency",
+      "tooltip": "Driving efficiency analysis",
+      "type": "link",
+      "url": "/d/mercedes-efficiency"
+    }
+  ],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "super-light-blue"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    charging_active,\n    charging_status,\n    precond_active,\n    precond_state_activation_state,\n    precond_now,\n    soc,\n    odo,\n    LAST_VALUE(ignition_state) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_ign,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(CASE WHEN soc > 0 THEN soc END) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nstate_flags AS (\n  SELECT\n    *,\n    NOT COALESCE(ff_ign IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START'), FALSE)\n    AND NOT (\n      COALESCE(ff_chg_active, FALSE)\n      OR COALESCE(ff_chg_status IN (\n        'CHARGINGSTATUS_CHARGING',\n        'CHARGINGSTATUS_FAST_CHARGING',\n        'CHARGINGSTATUS_SLOW_CHARGING',\n        'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n      ), FALSE)\n    ) AS is_idle\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_idle) OVER (ORDER BY time) AS prev_idle\n  FROM state_flags\n),\ntransitions AS (\n  SELECT time, is_idle, ff_soc, ff_odo\n  FROM flagged\n  WHERE (is_idle AND NOT COALESCE(prev_idle, FALSE))\n     OR (NOT is_idle AND COALESCE(prev_idle, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_idle,\n    ff_soc AS start_soc,\n    ff_odo AS start_odo,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo\n  FROM transitions\n),\nlatest AS (\n  SELECT ff_soc AS latest_soc, ff_odo AS latest_odo\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\nidle_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Currently Parked' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_idle = TRUE\n    AND COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nidle_enriched AS (\n  SELECT\n    ib.start_time,\n    ib.end_time,\n    ib.status,\n    EXTRACT(EPOCH FROM (ib.end_time - ib.start_time)) AS duration_s,\n    MAX(ib.start_soc) AS start_soc,\n    MAX(ib.end_soc) AS end_soc,\n    MAX(ib.start_odo) AS start_odo,\n    MAX(ib.end_odo) AS end_odo,\n    MAX(sf.ff_soc) AS max_soc,\n    COALESCE(\n      BOOL_OR(\n        COALESCE(sf.precond_active, FALSE)\n        OR COALESCE(sf.precond_state_activation_state, FALSE)\n        OR COALESCE(sf.precond_now = 'PRECOND_NOW_ACTIVE', FALSE)\n      ),\n      FALSE\n    ) AS had_precond\n  FROM idle_base ib\n  LEFT JOIN state_flags sf ON sf.time >= ib.start_time AND sf.time <= ib.end_time\n  GROUP BY ib.start_time, ib.end_time, ib.status\n),\nfiltered_idle AS (\n  SELECT\n    *,\n    GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS soc_lost,\n    CASE\n      WHEN duration_s > 0 THEN ROUND((CAST(GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS DOUBLE PRECISION) / (duration_s / 86400.0))::numeric, 2)::double precision\n      ELSE 0.0\n    END AS drain_pct_per_day\n  FROM idle_enriched\n  WHERE duration_s >= ${min_park_minutes} * 60\n    AND NOT had_precond\n    AND COALESCE(end_odo - start_odo, 0) <= 0\n    AND COALESCE(max_soc - start_soc, 0) <= 2\n)\nSELECT COUNT(*) FROM filtered_idle",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Counts qualifying Parking Sessions overlapping the selected time range. A Parking Session requires ignition off, not charging, no preconditioning, zero odometer change, no `> 2%` SoC increase, and duration `>= ${min_park_minutes} min`.",
+      "title": "Parking Sessions",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "light-blue"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "s",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    charging_active,\n    charging_status,\n    precond_active,\n    precond_state_activation_state,\n    precond_now,\n    soc,\n    odo,\n    LAST_VALUE(ignition_state) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_ign,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(CASE WHEN soc > 0 THEN soc END) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nstate_flags AS (\n  SELECT\n    *,\n    NOT COALESCE(ff_ign IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START'), FALSE)\n    AND NOT (\n      COALESCE(ff_chg_active, FALSE)\n      OR COALESCE(ff_chg_status IN (\n        'CHARGINGSTATUS_CHARGING',\n        'CHARGINGSTATUS_FAST_CHARGING',\n        'CHARGINGSTATUS_SLOW_CHARGING',\n        'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n      ), FALSE)\n    ) AS is_idle\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_idle) OVER (ORDER BY time) AS prev_idle\n  FROM state_flags\n),\ntransitions AS (\n  SELECT time, is_idle, ff_soc, ff_odo\n  FROM flagged\n  WHERE (is_idle AND NOT COALESCE(prev_idle, FALSE))\n     OR (NOT is_idle AND COALESCE(prev_idle, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_idle,\n    ff_soc AS start_soc,\n    ff_odo AS start_odo,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo\n  FROM transitions\n),\nlatest AS (\n  SELECT ff_soc AS latest_soc, ff_odo AS latest_odo\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\nidle_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Currently Parked' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_idle = TRUE\n    AND COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nidle_enriched AS (\n  SELECT\n    ib.start_time,\n    ib.end_time,\n    ib.status,\n    EXTRACT(EPOCH FROM (ib.end_time - ib.start_time)) AS duration_s,\n    MAX(ib.start_soc) AS start_soc,\n    MAX(ib.end_soc) AS end_soc,\n    MAX(ib.start_odo) AS start_odo,\n    MAX(ib.end_odo) AS end_odo,\n    MAX(sf.ff_soc) AS max_soc,\n    COALESCE(\n      BOOL_OR(\n        COALESCE(sf.precond_active, FALSE)\n        OR COALESCE(sf.precond_state_activation_state, FALSE)\n        OR COALESCE(sf.precond_now = 'PRECOND_NOW_ACTIVE', FALSE)\n      ),\n      FALSE\n    ) AS had_precond\n  FROM idle_base ib\n  LEFT JOIN state_flags sf ON sf.time >= ib.start_time AND sf.time <= ib.end_time\n  GROUP BY ib.start_time, ib.end_time, ib.status\n),\nfiltered_idle AS (\n  SELECT\n    *,\n    GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS soc_lost,\n    CASE\n      WHEN duration_s > 0 THEN ROUND((CAST(GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS DOUBLE PRECISION) / (duration_s / 86400.0))::numeric, 2)::double precision\n      ELSE 0.0\n    END AS drain_pct_per_day\n  FROM idle_enriched\n  WHERE duration_s >= ${min_park_minutes} * 60\n    AND NOT had_precond\n    AND COALESCE(end_odo - start_odo, 0) <= 0\n    AND COALESCE(max_soc - start_soc, 0) <= 2\n)\nSELECT COALESCE(SUM(duration_s), 0.0) FROM filtered_idle",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows total time spent in qualifying Parking Sessions within the selected time range. Sums `end_time - start_time` across all filtered Parking Sessions.",
+      "title": "Total Parked Time",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percent",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    charging_active,\n    charging_status,\n    precond_active,\n    precond_state_activation_state,\n    precond_now,\n    soc,\n    odo,\n    LAST_VALUE(ignition_state) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_ign,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(CASE WHEN soc > 0 THEN soc END) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nstate_flags AS (\n  SELECT\n    *,\n    NOT COALESCE(ff_ign IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START'), FALSE)\n    AND NOT (\n      COALESCE(ff_chg_active, FALSE)\n      OR COALESCE(ff_chg_status IN (\n        'CHARGINGSTATUS_CHARGING',\n        'CHARGINGSTATUS_FAST_CHARGING',\n        'CHARGINGSTATUS_SLOW_CHARGING',\n        'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n      ), FALSE)\n    ) AS is_idle\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_idle) OVER (ORDER BY time) AS prev_idle\n  FROM state_flags\n),\ntransitions AS (\n  SELECT time, is_idle, ff_soc, ff_odo\n  FROM flagged\n  WHERE (is_idle AND NOT COALESCE(prev_idle, FALSE))\n     OR (NOT is_idle AND COALESCE(prev_idle, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_idle,\n    ff_soc AS start_soc,\n    ff_odo AS start_odo,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo\n  FROM transitions\n),\nlatest AS (\n  SELECT ff_soc AS latest_soc, ff_odo AS latest_odo\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\nidle_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Currently Parked' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_idle = TRUE\n    AND COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nidle_enriched AS (\n  SELECT\n    ib.start_time,\n    ib.end_time,\n    ib.status,\n    EXTRACT(EPOCH FROM (ib.end_time - ib.start_time)) AS duration_s,\n    MAX(ib.start_soc) AS start_soc,\n    MAX(ib.end_soc) AS end_soc,\n    MAX(ib.start_odo) AS start_odo,\n    MAX(ib.end_odo) AS end_odo,\n    MAX(sf.ff_soc) AS max_soc,\n    COALESCE(\n      BOOL_OR(\n        COALESCE(sf.precond_active, FALSE)\n        OR COALESCE(sf.precond_state_activation_state, FALSE)\n        OR COALESCE(sf.precond_now = 'PRECOND_NOW_ACTIVE', FALSE)\n      ),\n      FALSE\n    ) AS had_precond\n  FROM idle_base ib\n  LEFT JOIN state_flags sf ON sf.time >= ib.start_time AND sf.time <= ib.end_time\n  GROUP BY ib.start_time, ib.end_time, ib.status\n),\nfiltered_idle AS (\n  SELECT\n    *,\n    GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS soc_lost,\n    CASE\n      WHEN duration_s > 0 THEN ROUND((CAST(GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS DOUBLE PRECISION) / (duration_s / 86400.0))::numeric, 2)::double precision\n      ELSE 0.0\n    END AS drain_pct_per_day\n  FROM idle_enriched\n  WHERE duration_s >= ${min_park_minutes} * 60\n    AND NOT had_precond\n    AND COALESCE(end_odo - start_odo, 0) <= 0\n    AND COALESCE(max_soc - start_soc, 0) <= 2\n)\nSELECT COALESCE(SUM(soc_lost), 0) FROM filtered_idle",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows total battery SoC (%) lost to Standby Drain across qualifying Parking Sessions. Sums `MAX(start_soc - end_soc, 0)` per session.",
+      "title": "Total SoC Lost",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 1.0
+              },
+              {
+                "color": "orange",
+                "value": 2.5
+              },
+              {
+                "color": "red",
+                "value": 5.0
+              }
+            ]
+          },
+          "unit": "suffix: %/day",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    charging_active,\n    charging_status,\n    precond_active,\n    precond_state_activation_state,\n    precond_now,\n    soc,\n    odo,\n    LAST_VALUE(ignition_state) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_ign,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(CASE WHEN soc > 0 THEN soc END) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nstate_flags AS (\n  SELECT\n    *,\n    NOT COALESCE(ff_ign IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START'), FALSE)\n    AND NOT (\n      COALESCE(ff_chg_active, FALSE)\n      OR COALESCE(ff_chg_status IN (\n        'CHARGINGSTATUS_CHARGING',\n        'CHARGINGSTATUS_FAST_CHARGING',\n        'CHARGINGSTATUS_SLOW_CHARGING',\n        'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n      ), FALSE)\n    ) AS is_idle\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_idle) OVER (ORDER BY time) AS prev_idle\n  FROM state_flags\n),\ntransitions AS (\n  SELECT time, is_idle, ff_soc, ff_odo\n  FROM flagged\n  WHERE (is_idle AND NOT COALESCE(prev_idle, FALSE))\n     OR (NOT is_idle AND COALESCE(prev_idle, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_idle,\n    ff_soc AS start_soc,\n    ff_odo AS start_odo,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo\n  FROM transitions\n),\nlatest AS (\n  SELECT ff_soc AS latest_soc, ff_odo AS latest_odo\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\nidle_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Currently Parked' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_idle = TRUE\n    AND COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nidle_enriched AS (\n  SELECT\n    ib.start_time,\n    ib.end_time,\n    ib.status,\n    EXTRACT(EPOCH FROM (ib.end_time - ib.start_time)) AS duration_s,\n    MAX(ib.start_soc) AS start_soc,\n    MAX(ib.end_soc) AS end_soc,\n    MAX(ib.start_odo) AS start_odo,\n    MAX(ib.end_odo) AS end_odo,\n    MAX(sf.ff_soc) AS max_soc,\n    COALESCE(\n      BOOL_OR(\n        COALESCE(sf.precond_active, FALSE)\n        OR COALESCE(sf.precond_state_activation_state, FALSE)\n        OR COALESCE(sf.precond_now = 'PRECOND_NOW_ACTIVE', FALSE)\n      ),\n      FALSE\n    ) AS had_precond\n  FROM idle_base ib\n  LEFT JOIN state_flags sf ON sf.time >= ib.start_time AND sf.time <= ib.end_time\n  GROUP BY ib.start_time, ib.end_time, ib.status\n),\nfiltered_idle AS (\n  SELECT\n    *,\n    GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS soc_lost,\n    CASE\n      WHEN duration_s > 0 THEN ROUND((CAST(GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS DOUBLE PRECISION) / (duration_s / 86400.0))::numeric, 2)::double precision\n      ELSE 0.0\n    END AS drain_pct_per_day\n  FROM idle_enriched\n  WHERE duration_s >= ${min_park_minutes} * 60\n    AND NOT had_precond\n    AND COALESCE(end_odo - start_odo, 0) <= 0\n    AND COALESCE(max_soc - start_soc, 0) <= 2\n)\nSELECT ROUND((COALESCE(CAST(SUM(soc_lost) AS DOUBLE PRECISION) / NULLIF(SUM(duration_s) / 86400.0, 0.0), 0.0))::numeric, 2)::double precision FROM filtered_idle",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows the time-weighted average Standby Drain rate (%/day) across qualifying Parking Sessions. Calculated as `SUM(soc_lost) / (SUM(duration_s) / 86400)`.",
+      "title": "Avg Drain (%/day)",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          },
+          "links": [],
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Start SoC"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "End SoC"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SoC Lost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Drain (%/day)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: %/day"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "Completed": {
+                        "color": "green",
+                        "index": 0
+                      },
+                      "Currently Parked": {
+                        "color": "light-blue",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 3
+      },
+      "id": 7,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "desc": true,
+            "displayName": "Start Time"
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    charging_active,\n    charging_status,\n    precond_active,\n    precond_state_activation_state,\n    precond_now,\n    soc,\n    odo,\n    LAST_VALUE(ignition_state) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_ign,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(CASE WHEN soc > 0 THEN soc END) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nstate_flags AS (\n  SELECT\n    *,\n    NOT COALESCE(ff_ign IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START'), FALSE)\n    AND NOT (\n      COALESCE(ff_chg_active, FALSE)\n      OR COALESCE(ff_chg_status IN (\n        'CHARGINGSTATUS_CHARGING',\n        'CHARGINGSTATUS_FAST_CHARGING',\n        'CHARGINGSTATUS_SLOW_CHARGING',\n        'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n      ), FALSE)\n    ) AS is_idle\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_idle) OVER (ORDER BY time) AS prev_idle\n  FROM state_flags\n),\ntransitions AS (\n  SELECT time, is_idle, ff_soc, ff_odo\n  FROM flagged\n  WHERE (is_idle AND NOT COALESCE(prev_idle, FALSE))\n     OR (NOT is_idle AND COALESCE(prev_idle, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_idle,\n    ff_soc AS start_soc,\n    ff_odo AS start_odo,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo\n  FROM transitions\n),\nlatest AS (\n  SELECT ff_soc AS latest_soc, ff_odo AS latest_odo\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\nidle_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Currently Parked' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_idle = TRUE\n    AND COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nidle_enriched AS (\n  SELECT\n    ib.start_time,\n    ib.end_time,\n    ib.status,\n    EXTRACT(EPOCH FROM (ib.end_time - ib.start_time)) AS duration_s,\n    MAX(ib.start_soc) AS start_soc,\n    MAX(ib.end_soc) AS end_soc,\n    MAX(ib.start_odo) AS start_odo,\n    MAX(ib.end_odo) AS end_odo,\n    MAX(sf.ff_soc) AS max_soc,\n    COALESCE(\n      BOOL_OR(\n        COALESCE(sf.precond_active, FALSE)\n        OR COALESCE(sf.precond_state_activation_state, FALSE)\n        OR COALESCE(sf.precond_now = 'PRECOND_NOW_ACTIVE', FALSE)\n      ),\n      FALSE\n    ) AS had_precond\n  FROM idle_base ib\n  LEFT JOIN state_flags sf ON sf.time >= ib.start_time AND sf.time <= ib.end_time\n  GROUP BY ib.start_time, ib.end_time, ib.status\n),\nfiltered_idle AS (\n  SELECT\n    *,\n    GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS soc_lost,\n    CASE\n      WHEN duration_s > 0 THEN ROUND((CAST(GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS DOUBLE PRECISION) / (duration_s / 86400.0))::numeric, 2)::double precision\n      ELSE 0.0\n    END AS drain_pct_per_day\n  FROM idle_enriched\n  WHERE duration_s >= ${min_park_minutes} * 60\n    AND NOT had_precond\n    AND COALESCE(end_odo - start_odo, 0) <= 0\n    AND COALESCE(max_soc - start_soc, 0) <= 2\n)\nSELECT\n  start_time AS \"Start Time\",\n  end_time AS \"End Time\",\n  duration_s AS \"Duration\",\n  start_soc AS \"Start SoC\",\n  end_soc AS \"End SoC\",\n  soc_lost AS \"SoC Lost\",\n  drain_pct_per_day AS \"Drain (%/day)\",\n  status AS \"Status\"\nFROM filtered_idle\nORDER BY start_time DESC",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Lists each qualifying Parking Session (`>= ${min_park_minutes} min`, no preconditioning or driving) with start/end SoC, SoC lost, and drain rate. Per-session drain rate is calculated as `soc_lost / (duration_s / 86400)`.",
+      "title": "Parking Sessions",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": true,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 1,
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SoC Lost (%)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "bars"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 75
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "left"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration (h)"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: h"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.showPoints",
+                "value": "always"
+              },
+              {
+                "id": "custom.axisPlacement",
+                "value": "right"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "super-light-blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 13
+      },
+      "id": 8,
+      "options": {
+        "legend": {
+          "calcs": [
+            "sum",
+            "mean",
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "time_series",
+          "rawSql": "WITH telemetry AS (\n  SELECT\n    time,\n    ignition_state,\n    charging_active,\n    charging_status,\n    precond_active,\n    precond_state_activation_state,\n    precond_now,\n    soc,\n    odo,\n    LAST_VALUE(ignition_state) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_ign,\n    LAST_VALUE(charging_active) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_active,\n    LAST_VALUE(charging_status) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_chg_status,\n    LAST_VALUE(CASE WHEN soc > 0 THEN soc END) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_soc,\n    LAST_VALUE(NULLIF(odo, 0)) IGNORE NULLS OVER (ORDER BY time ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ff_odo\n  FROM vehicle_status\n  WHERE vin = '${vin}'\n    AND time <= LEAST(NOW(), $__timeTo()::timestamptz)\n),\nstate_flags AS (\n  SELECT\n    *,\n    NOT COALESCE(ff_ign IN ('IGNITIONSTATE_ON', 'IGNITIONSTATE_START'), FALSE)\n    AND NOT (\n      COALESCE(ff_chg_active, FALSE)\n      OR COALESCE(ff_chg_status IN (\n        'CHARGINGSTATUS_CHARGING',\n        'CHARGINGSTATUS_FAST_CHARGING',\n        'CHARGINGSTATUS_SLOW_CHARGING',\n        'CHARGINGSTATUS_AC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_DC_CHARGING_ACTIVE',\n        'CHARGINGSTATUS_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_FAST_CHARGING_AFTER_REACHING_TRIP_TARGET',\n        'CHARGINGSTATUS_SLOW_CHARGING_AFTER_REACHING_TRIP_TARGET'\n      ), FALSE)\n    ) AS is_idle\n  FROM telemetry\n),\nflagged AS (\n  SELECT *, LAG(is_idle) OVER (ORDER BY time) AS prev_idle\n  FROM state_flags\n),\ntransitions AS (\n  SELECT time, is_idle, ff_soc, ff_odo\n  FROM flagged\n  WHERE (is_idle AND NOT COALESCE(prev_idle, FALSE))\n     OR (NOT is_idle AND COALESCE(prev_idle, FALSE))\n),\npaired AS (\n  SELECT\n    time AS start_time,\n    LEAD(time) OVER (ORDER BY time) AS raw_end_time,\n    is_idle,\n    ff_soc AS start_soc,\n    ff_odo AS start_odo,\n    LEAD(ff_soc) OVER (ORDER BY time) AS raw_end_soc,\n    LEAD(ff_odo) OVER (ORDER BY time) AS raw_end_odo\n  FROM transitions\n),\nlatest AS (\n  SELECT ff_soc AS latest_soc, ff_odo AS latest_odo\n  FROM telemetry\n  ORDER BY time DESC\n  LIMIT 1\n),\nidle_base AS (\n  SELECT\n    p.start_time,\n    COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) AS end_time,\n    CASE WHEN p.raw_end_time IS NULL THEN 'Currently Parked' ELSE 'Completed' END AS status,\n    p.start_soc,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_soc ELSE p.raw_end_soc END AS end_soc,\n    p.start_odo,\n    CASE WHEN p.raw_end_time IS NULL THEN l.latest_odo ELSE p.raw_end_odo END AS end_odo\n  FROM paired p\n  CROSS JOIN latest l\n  WHERE p.is_idle = TRUE\n    AND COALESCE(p.raw_end_time, LEAST(NOW(), $__timeTo()::timestamptz)) >= $__timeFrom()::timestamptz\n    AND p.start_time <= $__timeTo()::timestamptz\n),\nidle_enriched AS (\n  SELECT\n    ib.start_time,\n    ib.end_time,\n    ib.status,\n    EXTRACT(EPOCH FROM (ib.end_time - ib.start_time)) AS duration_s,\n    MAX(ib.start_soc) AS start_soc,\n    MAX(ib.end_soc) AS end_soc,\n    MAX(ib.start_odo) AS start_odo,\n    MAX(ib.end_odo) AS end_odo,\n    MAX(sf.ff_soc) AS max_soc,\n    COALESCE(\n      BOOL_OR(\n        COALESCE(sf.precond_active, FALSE)\n        OR COALESCE(sf.precond_state_activation_state, FALSE)\n        OR COALESCE(sf.precond_now = 'PRECOND_NOW_ACTIVE', FALSE)\n      ),\n      FALSE\n    ) AS had_precond\n  FROM idle_base ib\n  LEFT JOIN state_flags sf ON sf.time >= ib.start_time AND sf.time <= ib.end_time\n  GROUP BY ib.start_time, ib.end_time, ib.status\n),\nfiltered_idle AS (\n  SELECT\n    *,\n    GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS soc_lost,\n    CASE\n      WHEN duration_s > 0 THEN ROUND((CAST(GREATEST(COALESCE(start_soc - end_soc, 0), 0) AS DOUBLE PRECISION) / (duration_s / 86400.0))::numeric, 2)::double precision\n      ELSE 0.0\n    END AS drain_pct_per_day\n  FROM idle_enriched\n  WHERE duration_s >= ${min_park_minutes} * 60\n    AND NOT had_precond\n    AND COALESCE(end_odo - start_odo, 0) <= 0\n    AND COALESCE(max_soc - start_soc, 0) <= 2\n)\nSELECT\n  end_time AS time,\n  soc_lost AS \"SoC Lost (%)\",\n  ROUND((duration_s / 3600.0)::numeric, 1)::double precision AS \"Duration (h)\"\nFROM filtered_idle\nORDER BY end_time ASC",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Plots SoC lost (%) and session duration (h) at the end time of each qualifying Parking Session. Shows `MAX(start_soc - end_soc, 0)` and `duration_s / 3600` per session.",
+      "title": "Standby Drain per Parking Session",
+      "type": "timeseries"
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": [
+    "mercedes",
+    "parking",
+    "drain"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "mercedes-postgres"
+        },
+        "definition": "SELECT DISTINCT vin FROM vehicle_status WHERE vin IS NOT NULL ORDER BY vin",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Vehicle",
+        "multi": false,
+        "name": "vin",
+        "options": [],
+        "query": "SELECT DISTINCT vin FROM vehicle_status WHERE vin IS NOT NULL ORDER BY vin",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": ">= 15 min",
+          "value": "15"
+        },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Min Parked",
+        "multi": false,
+        "name": "min_park_minutes",
+        "options": [
+          {
+            "selected": true,
+            "text": ">= 15 min",
+            "value": "15"
+          },
+          {
+            "selected": false,
+            "text": ">= 30 min",
+            "value": "30"
+          },
+          {
+            "selected": false,
+            "text": ">= 1 hour",
+            "value": "60"
+          },
+          {
+            "selected": false,
+            "text": ">= 2 hours",
+            "value": "120"
+          },
+          {
+            "selected": false,
+            "text": "All idle intervals",
+            "value": "0"
+          }
+        ],
+        "query": ">= 15 min : 15,>= 30 min : 30,>= 1 hour : 60,>= 2 hours : 120,All idle intervals : 0",
+        "skipUrlSync": false,
+        "type": "custom"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Parking",
+  "uid": "mercedes-parking",
+  "version": 1,
+  "weekStart": ""
+}

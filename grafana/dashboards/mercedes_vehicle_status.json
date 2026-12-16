@@ -1,0 +1,1577 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "description": "Live vehicle status overview (EV state, doors, windows, charge port, tires, and location).",
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Trips",
+      "tooltip": "Trip log and selected trip telemetry",
+      "type": "link",
+      "url": "/d/mercedes-trips"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": false,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Charging",
+      "tooltip": "Active or most recent charging session",
+      "type": "link",
+      "url": "/d/mercedes-charging"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Charging Stats",
+      "tooltip": "Historical charging sessions & DC charge curve",
+      "type": "link",
+      "url": "/d/mercedes-charging-stats"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Battery / Range",
+      "tooltip": "Battery health, 100% range, capacity & drain",
+      "type": "link",
+      "url": "/d/mercedes-battery-health"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Efficiency",
+      "tooltip": "Driving efficiency analysis",
+      "type": "link",
+      "url": "/d/mercedes-efficiency"
+    },
+    {
+      "asDropdown": false,
+      "icon": "dashboard",
+      "includeVars": true,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Parking",
+      "tooltip": "Parked sessions and standby drain",
+      "type": "link",
+      "url": "/d/mercedes-parking"
+    }
+  ],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-RdYlGr"
+          },
+          "decimals": 0,
+          "mappings": [],
+          "max": 100,
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              }
+            ]
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "effects": {
+          "barGlow": false,
+          "centerGlow": false,
+          "gradient": false
+        },
+        "minVizHeight": 75,
+        "minVizWidth": 75,
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^(SoC|Limit: )/",
+          "values": false
+        },
+        "shape": "gauge",
+        "showThresholdLabels": true,
+        "showThresholdMarkers": true,
+        "sizing": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT soc AS \"SoC\" FROM vehicle_status WHERE vin = '${vin}' AND soc IS NOT NULL AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT max_soc AS \"Limit\", 'Limit: ' || CAST(CAST(max_soc AS BIGINT) AS VARCHAR) || '%' AS \"LimitLabel\" FROM vehicle_status WHERE vin = '${vin}' AND max_soc IS NOT NULL AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "B",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows the current high-voltage battery State of Charge (%) alongside the configured charge limit. Queries the latest non-null `soc` and `max_soc` values from `vehicle_status`.",
+      "title": "State of Charge",
+      "type": "gauge",
+      "transformations": [
+        {
+          "id": "configFromData",
+          "options": {
+            "applyTo": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "configRefId": "B",
+            "mappings": [
+              {
+                "fieldName": "Limit",
+                "handlerArguments": {
+                  "threshold": {
+                    "color": "blue"
+                  }
+                },
+                "handlerKey": "threshold1"
+              },
+              {
+                "fieldName": "LimitLabel",
+                "handlerKey": "displayName"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "super-light-blue"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix: km",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 4,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT range_electric AS \"Range\"\nFROM vehicle_status\nWHERE vin = '${vin}'\n  AND range_electric IS NOT NULL\n  AND time <= NOW()\nORDER BY time DESC\nLIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Shows the vehicle's latest reported electric driving range (km). Queries the most recent `range_electric` value from `vehicle_status`.",
+      "title": "Electric Range",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "suffix: km",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 8,
+        "y": 0
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT odo AS \"Odometer\"\nFROM vehicle_status\nWHERE vin = '${vin}'\n  AND odo IS NOT NULL\n  AND time <= NOW()\nORDER BY time DESC\nLIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Shows the vehicle's latest total odometer reading (km). Queries the most recent `odo` value from `vehicle_status`.",
+      "title": "Odometer",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "dateTimeFromNow"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 3,
+        "x": 12,
+        "y": 0
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^time$/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT MAX(time) AS time FROM vehicle_status WHERE vin = '${vin}' AND time <= NOW()",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows when the most recent telemetry record was received for the selected vehicle. Calculated as `MAX(time)` in `vehicle_status`.",
+      "title": "Last Update",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "STARTER_BATTERY_STATE_GREEN": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "Healthy"
+                },
+                "STARTER_BATTERY_STATE_GREEN_YELLOW": {
+                  "color": "yellow",
+                  "index": 1,
+                  "text": "OK"
+                },
+                "STARTER_BATTERY_STATE_YELLOW": {
+                  "color": "yellow",
+                  "index": 2,
+                  "text": "Warning"
+                },
+                "STARTER_BATTERY_STATE_ORANGE": {
+                  "color": "orange",
+                  "index": 3,
+                  "text": "Weak"
+                },
+                "STARTER_BATTERY_STATE_RED": {
+                  "color": "red",
+                  "index": 4,
+                  "text": "Critical"
+                }
+              }
+            }
+          ],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 0,
+        "y": 5
+      },
+      "id": 5,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^12V$/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT starter_battery_state AS \"12V\"\nFROM vehicle_status\nWHERE vin = '${vin}'\n  AND starter_battery_state IS NOT NULL\n  AND time <= NOW()\nORDER BY time DESC\nLIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Shows the health status of the 12V starter battery. Queries the latest `starter_battery_state` value from `vehicle_status`.",
+      "title": "12V Battery",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "SoH"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 80
+                    },
+                    {
+                      "color": "green",
+                      "value": 90
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Health"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "BATTERY_GREEN_STATE": {
+                        "color": "green",
+                        "index": 0,
+                        "text": "Healthy"
+                      },
+                      "BATTERY_YELLOW_STATE": {
+                        "color": "yellow",
+                        "index": 1,
+                        "text": "Warning"
+                      },
+                      "BATTERY_RED_STATE": {
+                        "color": "red",
+                        "index": 2,
+                        "text": "Critical"
+                      },
+                      "BATTERY_CHANGED": {
+                        "color": "blue",
+                        "index": 3,
+                        "text": "Replaced"
+                      },
+                      "BATTERY_HEALTH_CANNOT_BE_CALCULATED": {
+                        "color": "text",
+                        "index": 4,
+                        "text": "N/A"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 3,
+        "y": 5
+      },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^(SoH|Health)$/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 16,
+          "valueSize": 20
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT hv_battery_state_of_health AS \"SoH\"\nFROM vehicle_status\nWHERE vin = '${vin}'\n  AND hv_battery_state_of_health IS NOT NULL\n  AND time <= NOW()\nORDER BY time DESC\nLIMIT 1",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT battery_health AS \"Health\"\nFROM vehicle_status\nWHERE vin = '${vin}'\n  AND battery_health IS NOT NULL\n  AND time <= NOW()\nORDER BY time DESC\nLIMIT 1",
+          "refId": "B"
+        }
+      ],
+      "description": "Shows the high-voltage battery State of Health (%) and health status. Queries the latest `hv_battery_state_of_health` and `battery_health` values from `vehicle_status`.",
+      "title": "HV Battery",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 0.5
+              },
+              {
+                "color": "super-light-blue",
+                "value": 25
+              }
+            ]
+          },
+          "unit": "kwatt",
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 7,
+        "y": 5
+      },
+      "id": 8,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT charging_power AS \"Power\"\nFROM vehicle_status\nWHERE vin = '${vin}'\n  AND charging_power IS NOT NULL\n  AND time <= NOW()\nORDER BY time DESC\nLIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Shows the latest reported charging power (kW). Queries the most recent `charging_power` value from `vehicle_status`.",
+      "title": "Charge Power",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "CHARGE_FLAPS_POSITION_STATE_CLOSED": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "Closed"
+                },
+                "CHARGE_FLAPS_POSITION_STATE_OPEN": {
+                  "color": "orange",
+                  "index": 1,
+                  "text": "Open"
+                },
+                "CHARGE_FLAPS_POSITION_STATE_FLAP_PRESSED": {
+                  "color": "yellow",
+                  "index": 2,
+                  "text": "Pressed"
+                },
+                "CHARGE_FLAPS_POSITION_STATE_DEFAULT": {
+                  "color": "text",
+                  "index": 3,
+                  "text": "Default"
+                },
+                "CHARGE_FLAPS_POSITION_STATE_UNKNOWN": {
+                  "color": "text",
+                  "index": 4,
+                  "text": "Unknown"
+                },
+                "CHARGE_INLETS_COUPLER_STATE_VEHICLE_NOT_PLUGGED": {
+                  "color": "text",
+                  "index": 5,
+                  "text": "Unplugged"
+                },
+                "CHARGE_INLETS_COUPLER_STATE_PLUGGED": {
+                  "color": "green",
+                  "index": 6,
+                  "text": "Plugged"
+                },
+                "CHARGE_INLETS_COUPLER_STATE_VEHICLE_PLUGGED": {
+                  "color": "green",
+                  "index": 7,
+                  "text": "Plugged"
+                },
+                "CHARGE_INLETS_COUPLER_STATE_DEFECT": {
+                  "color": "red",
+                  "index": 8,
+                  "text": "Defect"
+                },
+                "CHARGE_INLETS_COUPLER_STATE_UNKNOWN": {
+                  "color": "text",
+                  "index": 9,
+                  "text": "Unknown"
+                },
+                "CHARGE_INLETS_LOCK_STATE_LOCKED": {
+                  "color": "blue",
+                  "index": 10,
+                  "text": "Locked"
+                },
+                "CHARGE_INLETS_LOCK_STATE_UNLOCKED": {
+                  "color": "text",
+                  "index": 11,
+                  "text": "Unlocked"
+                },
+                "CHARGE_INLETS_LOCK_STATE_LOCK_STATE_NOT_CLEAR": {
+                  "color": "yellow",
+                  "index": 12,
+                  "text": "Unclear"
+                },
+                "CHARGE_INLETS_LOCK_STATE_NOT_AVAILABLE": {
+                  "color": "text",
+                  "index": 13,
+                  "text": "N/A"
+                },
+                "CHARGE_INLETS_LOCK_STATE_UNKNOWN": {
+                  "color": "text",
+                  "index": 14,
+                  "text": "Unknown"
+                }
+              }
+            }
+          ],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 11,
+        "y": 5
+      },
+      "id": 9,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {
+          "titleSize": 16,
+          "valueSize": 20
+        },
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT charge_flaps_position_state AS \"Flap\" FROM vehicle_status WHERE vin = '${vin}' AND charge_flaps_position_state IS NOT NULL AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT charge_inlets_coupler_state AS \"Plug\" FROM vehicle_status WHERE vin = '${vin}' AND charge_inlets_coupler_state IS NOT NULL AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "B",
+          "editorMode": "code",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT charge_inlets_lock_state AS \"Lock\" FROM vehicle_status WHERE vin = '${vin}' AND charge_inlets_lock_state IS NOT NULL AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "C",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows the current charge flap position, coupler plug connection, and inlet lock state. Queries the latest non-null `charge_flaps_position_state`, `charge_inlets_coupler_state`, and `charge_inlets_lock_state` values.",
+      "title": "Charge Port",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "DOOR_STATUS_OVERALL_ALL_DOORS_CLOSED": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "All Closed"
+                },
+                "DOOR_STATUS_OVERALL_ANY_DOOR_OPEN": {
+                  "color": "red",
+                  "index": 1,
+                  "text": "Door Open"
+                },
+                "DOOR_STATUS_OVERALL_UNKNOWN": {
+                  "color": "yellow",
+                  "index": 2,
+                  "text": "Unknown"
+                },
+                "DOORLOCKSTATUSVEHICLE_EXTERNAL_LOCKED": {
+                  "color": "green",
+                  "index": 3,
+                  "text": "Locked"
+                },
+                "DOORLOCKSTATUSVEHICLE_INTERNAL_LOCKED": {
+                  "color": "green",
+                  "index": 4,
+                  "text": "Locked (Int)"
+                },
+                "DOORLOCKSTATUSVEHICLE_UNLOCKED": {
+                  "color": "orange",
+                  "index": 5,
+                  "text": "Unlocked"
+                },
+                "DOORLOCKSTATUSVEHICLE_SELECTIVE_UNLOCKED": {
+                  "color": "yellow",
+                  "index": 6,
+                  "text": "Selective"
+                }
+              }
+            }
+          ],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 5,
+        "x": 0,
+        "y": 9
+      },
+      "id": 10,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value_and_name",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT door_status_overall AS \"Doors\" FROM vehicle_status WHERE vin = '${vin}' AND door_status_overall IS NOT NULL AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT door_lock_status_vehicle AS \"Locks\" FROM vehicle_status WHERE vin = '${vin}' AND door_lock_status_vehicle IS NOT NULL AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "B",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows the overall door open/closed state and vehicle lock status. Queries the latest non-null `door_status_overall` and `door_lock_status_vehicle` values from `vehicle_status`.",
+      "title": "Doors & Locks",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "WINDOW_STATUS_OVERALL_CLOSED": {
+                  "color": "green",
+                  "index": 0,
+                  "text": "Closed"
+                },
+                "WINDOW_STATUS_OVERALL_OPEN": {
+                  "color": "orange",
+                  "index": 1,
+                  "text": "Open"
+                },
+                "WINDOW_STATUS_OVERALL_COMPLETELY_OPEN": {
+                  "color": "red",
+                  "index": 2,
+                  "text": "Fully Open"
+                },
+                "WINDOW_STATUS_OVERALL_AIRING": {
+                  "color": "yellow",
+                  "index": 3,
+                  "text": "Airing"
+                }
+              }
+            }
+          ],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 5,
+        "y": 9
+      },
+      "id": 11,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Windows$/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT window_status_overall AS \"Windows\"\nFROM vehicle_status\nWHERE vin = '${vin}'\n  AND window_status_overall IS NOT NULL\n  AND time <= NOW()\nORDER BY time DESC\nLIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Shows the overall window open/closed status. Queries the latest `window_status_overall` value from `vehicle_status`.",
+      "title": "Windows",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "IGNITIONSTATE_LOCK": {
+                  "color": "text",
+                  "index": 0,
+                  "text": "Locked"
+                },
+                "IGNITIONSTATE_OFF": {
+                  "color": "text",
+                  "index": 1,
+                  "text": "Off"
+                },
+                "IGNITIONSTATE_ACCESSORY": {
+                  "color": "yellow",
+                  "index": 2,
+                  "text": "Accessory"
+                },
+                "IGNITIONSTATE_ON": {
+                  "color": "green",
+                  "index": 3,
+                  "text": "On"
+                },
+                "IGNITIONSTATE_START": {
+                  "color": "blue",
+                  "index": 4,
+                  "text": "Start"
+                }
+              }
+            }
+          ],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 9,
+        "y": 9
+      },
+      "id": 12,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Ignition$/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT ignition_state AS \"Ignition\"\nFROM vehicle_status\nWHERE vin = '${vin}'\n  AND ignition_state IS NOT NULL\n  AND time <= NOW()\nORDER BY time DESC\nLIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Shows the current vehicle ignition state. Queries the latest `ignition_state` value from `vehicle_status`.",
+      "title": "Ignition",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "true": {
+                  "color": "super-light-blue",
+                  "index": 0,
+                  "text": "Active"
+                },
+                "false": {
+                  "color": "text",
+                  "index": 1,
+                  "text": "Off"
+                }
+              }
+            }
+          ],
+          "noValue": "\u2014",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "super-light-blue",
+                "value": null
+              }
+            ]
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 3,
+        "x": 12,
+        "y": 9
+      },
+      "id": 13,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/^Precond$/",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "value",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT precond_active::text AS \"Precond\"\nFROM vehicle_status\nWHERE vin = '${vin}'\n  AND precond_active IS NOT NULL\n  AND time <= NOW()\nORDER BY time DESC\nLIMIT 1",
+          "refId": "A"
+        }
+      ],
+      "description": "Shows whether cabin preconditioning is currently active. Queries the latest `precond_active` flag from `vehicle_status`.",
+      "title": "Preconditioning",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "decimals": 2,
+          "mappings": [],
+          "max": 3.2,
+          "min": 1.8,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 2.1
+              },
+              {
+                "color": "green",
+                "value": 2.3
+              },
+              {
+                "color": "orange",
+                "value": 2.95
+              }
+            ]
+          },
+          "unit": "pressurebar"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 15,
+        "x": 0,
+        "y": 13
+      },
+      "id": 14,
+      "options": {
+        "displayMode": "lcd",
+        "maxVizHeight": 300,
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "namePlacement": "auto",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "sizing": "auto",
+        "valueMode": "color"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT ROUND((CAST(tire_pressure_front_left AS DOUBLE PRECISION) / 100.0)::numeric, 2)::double precision AS \"Front Left\" FROM vehicle_status WHERE vin = '${vin}' AND tire_pressure_front_left IS NOT NULL AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT ROUND((CAST(tire_pressure_front_right AS DOUBLE PRECISION) / 100.0)::numeric, 2)::double precision AS \"Front Right\" FROM vehicle_status WHERE vin = '${vin}' AND tire_pressure_front_right IS NOT NULL AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "B",
+          "editorMode": "code",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT ROUND((CAST(tire_pressure_rear_left AS DOUBLE PRECISION) / 100.0)::numeric, 2)::double precision AS \"Rear Left\" FROM vehicle_status WHERE vin = '${vin}' AND tire_pressure_rear_left IS NOT NULL AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "C",
+          "editorMode": "code",
+          "rawQuery": true
+        },
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT ROUND((CAST(tire_pressure_rear_right AS DOUBLE PRECISION) / 100.0)::numeric, 2)::double precision AS \"Rear Right\" FROM vehicle_status WHERE vin = '${vin}' AND tire_pressure_rear_right IS NOT NULL AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "D",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows the latest pressure (bar) for each of the four tires. Converts the latest non-null `tire_pressure_*` readings from kPa to bar by dividing by `100`.",
+      "title": "Tire Pressures",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "mercedes-postgres"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 21,
+        "w": 9,
+        "x": 15,
+        "y": 0
+      },
+      "id": 15,
+      "options": {
+        "basemap": {
+          "config": {},
+          "name": "OpenStreetMap",
+          "type": "osm-standard"
+        },
+        "controls": {
+          "mouseWheelZoom": true,
+          "showAttribution": true,
+          "showDebug": false,
+          "showMeasure": false,
+          "showScale": true,
+          "showZoom": true
+        },
+        "layers": [
+          {
+            "config": {
+              "showLegend": false,
+              "style": {
+                "color": {
+                  "fixed": "red"
+                },
+                "opacity": 0.95,
+                "size": {
+                  "fixed": 12,
+                  "max": 16,
+                  "min": 8
+                },
+                "symbol": {
+                  "fixed": "",
+                  "mode": "fixed"
+                },
+                "symbolAlign": {
+                  "horizontal": "center",
+                  "vertical": "center"
+                },
+                "text": {
+                  "fixed": "\u25cf",
+                  "mode": "fixed"
+                },
+                "textConfig": {
+                  "fontSize": 22,
+                  "offsetX": 0,
+                  "offsetY": 0,
+                  "textAlign": "center",
+                  "textBaseline": "middle"
+                }
+              }
+            },
+            "filterData": {
+              "id": "byRefId",
+              "options": "A"
+            },
+            "location": {
+              "mode": "auto"
+            },
+            "name": "Vehicle",
+            "tooltip": true,
+            "type": "markers"
+          }
+        ],
+        "tooltip": {
+          "mode": "details"
+        },
+        "view": {
+          "allLayers": true,
+          "id": "fit",
+          "maxZoom": 15,
+          "padding": 15,
+          "zoom": 14
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "mercedes-postgres"
+          },
+          "format": "table",
+          "rawSql": "SELECT position_lat AS lat, position_long AS lon, position_heading AS heading, time FROM vehicle_status WHERE vin = '${vin}' AND position_lat IS NOT NULL AND position_lat != 0 AND time <= NOW() ORDER BY time DESC LIMIT 1",
+          "refId": "A",
+          "editorMode": "code",
+          "rawQuery": true
+        }
+      ],
+      "description": "Shows the vehicle's last known GPS position and heading on a map. Queries the latest non-zero `position_lat`, `position_long`, and `position_heading` values from `vehicle_status`.",
+      "title": "Location",
+      "type": "geomap"
+    }
+  ],
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": [
+    "mercedes",
+    "status",
+    "ev"
+  ],
+  "templating": {
+    "list": [
+      {
+        "current": {},
+        "datasource": {
+          "type": "grafana-postgresql-datasource",
+          "uid": "mercedes-postgres"
+        },
+        "definition": "SELECT DISTINCT vin FROM vehicle_status WHERE vin IS NOT NULL ORDER BY vin",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Vehicle",
+        "multi": false,
+        "name": "vin",
+        "options": [],
+        "query": "SELECT DISTINCT vin FROM vehicle_status WHERE vin IS NOT NULL ORDER BY vin",
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Vehicle Status",
+  "uid": "mercedes-vehicle-status",
+  "version": 1,
+  "weekStart": ""
+}

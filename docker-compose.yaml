@@ -1,0 +1,94 @@
+services:
+  postgres:
+    image: postgres:19.0
+    container_name: mb-postgres
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_DB=${POSTGRES_DB:-mercedes}
+      - POSTGRES_USER=${POSTGRES_USER:-mercedes}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-mercedes} -d $${POSTGRES_DB:-mercedes}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mercedes
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0.22
+    container_name: mb-mosquitto
+    restart: unless-stopped
+    command:
+      - /usr/sbin/mosquitto
+      - -c
+      - /mosquitto-no-auth.conf
+    volumes:
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+    networks:
+      - mercedes
+
+  grafana:
+    image: grafana/grafana:13.3.1-ubuntu
+    container_name: mb-grafana
+    restart: unless-stopped
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    env_file:
+      - .env
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - POSTGRES_HOST=${POSTGRES_HOST:-postgres}
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:-mercedes}
+      - POSTGRES_USER=${POSTGRES_USER:-mercedes}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - mercedes
+
+  mercedes_logger:
+    image: ghcr.io/klausholstjacobsen/mercedes_logger:2.0.0
+    container_name: mb-logger
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_HOST=${POSTGRES_HOST:-postgres}
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=${POSTGRES_DB:-mercedes}
+      - POSTGRES_USER=${POSTGRES_USER:-mercedes}
+    volumes:
+      - ./mercedes_logger/conf:/app/conf
+      - ./mercedes_logger/log:/app/log
+    networks:
+      - mercedes
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mosquitto:
+        condition: service_started
+
+networks:
+  mercedes:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  mosquitto_data:
+  mosquitto_log:
+  grafana_data:
