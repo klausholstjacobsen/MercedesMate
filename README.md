@@ -34,6 +34,7 @@ This project connects directly to the Mercedes-Benz AppTwin streaming WebSocket 
   - [Step 4: Start the Full Stack](#step-4-start-the-full-stack)
   - [Step 5: Open Grafana](#step-5-open-grafana)
 - [Operations & Troubleshooting](#operations--troubleshooting)
+- [Disclaimer](#disclaimer)
 - [License](#license)
 
 ---
@@ -172,12 +173,12 @@ Follow these steps to bring up the entire stack from a clean checkout.
 
 ### Prerequisites
 
-- **Docker Engine** and **Docker Compose v2** (`docker compose`)
+- **Docker Engine** and **Docker Compose v2** (`docker compose`) on a **`linux/amd64`** host
 - A **Mercedes Me** account with an active, linked vehicle
 - Pull access to the `mercedes_logger` Docker image (`ghcr.io/klausholstjacobsen/mercedes_logger:2.0.0` in [`docker-compose.yaml`](docker-compose.yaml))
 
 > [!NOTE]
-> `ghcr.io/klausholstjacobsen/mercedes_logger` is publicly available on GitHub Container Registry. If you host your own build or mirror of `mercedes_logger`, update the `image:` field in [`docker-compose.yaml`](docker-compose.yaml) before starting the stack.
+> `ghcr.io/klausholstjacobsen/mercedes_logger` is publicly available on GitHub Container Registry as a **pre-built, closed-source** container image (currently published for `linux/amd64`). If you host your own build or mirror of `mercedes_logger`, update the `image:` field in [`docker-compose.yaml`](docker-compose.yaml) before starting the stack.
 
 ### Step 1: Clone the Repository
 
@@ -268,6 +269,16 @@ You should see `postgres_data_service` connect to PostgreSQL, auto-create the `v
 
 ---
 
+## Disclaimer
+
+- **No affiliation**: MercedesMate is an independent project and is **not affiliated with, endorsed by, or sponsored by Mercedes-Benz Group AG**. "Mercedes-Benz", "Mercedes Me", and related marks are trademarks of their respective owners.
+- **Unofficial API**: `mercedes_logger` connects to the unofficial Mercedes-Benz CIAM and AppTwin APIs, which may change, enforce rate limits, or stop working without notice. Use at your own risk.
+- **Credentials & privacy**: Your Mercedes Me credentials and OAuth tokens (`./mercedes_logger/conf/mb_token.json`) stay on your own host and are only used by the local `mercedes_logger` container to authenticate with Mercedes-Benz servers.
+
+---
+
 ## License
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+The contents of this repository (Docker Compose configuration, Grafana provisioning and dashboards, and documentation) are licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+
+The pre-built `ghcr.io/klausholstjacobsen/mercedes_logger` container image is closed-source and provided free for self-hosting; it is not covered by this repository's MIT License. Third-party open-source license notices for libraries linked into the logger are bundled inside the container image at `/app/licenses/THIRD_PARTY_LICENSES.txt`.
