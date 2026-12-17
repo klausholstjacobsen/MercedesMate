@@ -1,14 +1,21 @@
 # MercedesMate
 
-A self-hosted Docker Compose telemetry logger and Grafana analytics suite for Mercedes-Benz connected vehicles (focused on electric & plug-in hybrid vehicles), inspired by [TeslaMate](https://github.com/teslamate-org/teslamate).
+**A self-hosted telemetry logger and Grafana analytics suite for Mercedes-Benz connected vehicles** (focused on EV & plug-in hybrid models), inspired by [TeslaMate](https://github.com/teslamate-org/teslamate).
 
-MercedesMate connects directly to the Mercedes-Benz AppTwin streaming WebSocket API, publishes live vehicle telemetry over MQTT, persists time-series records in **PostgreSQL 19**, and visualizes vehicle status, trips, route maps, driving efficiency, charging curves, battery health, and standby parking drain in **Grafana**.
+![MercedesMate Vehicle Status Dashboard](docs/images/vehicle-status.png)
+
+### Highlights
+
+- **Real-time streaming telemetry**: Connects directly to the Mercedes-Benz AppTwin WebSocket API and publishes live updates over **MQTT**.
+- **7 ready-to-use Grafana dashboards**: Track live [vehicle status](#1-vehicle-status), [trips & route maps](#2-trips), [driving efficiency](#3-efficiency), [charging curves](#4-charging), [AC/DC charging stats](#5-charging-stats), [battery health & range](#6-battery--range), and [standby parking drain](#7-parking).
+- **Own your data**: Everything runs locally via Docker Compose with **PostgreSQL 19** storage — your credentials, OAuth tokens, and driving history stay on your own host.
+- **Multi-vehicle ready**: Switch between multiple Mercedes-Benz vehicles from a single dashboard dropdown.
 
 ---
 
 ## Table of Contents
 
-- [Compatibility](#compatibility)
+- [Vehicle Compatibility](#vehicle-compatibility)
 - [Architecture](#architecture)
 - [Grafana Users Guide](#grafana-users-guide)
   - [Navigation & Common Controls](#navigation--common-controls)
