@@ -1,14 +1,8 @@
 # MercedesMate
 
-A self-hosted Docker Compose telemetry logger and Grafana analytics suite for Mercedes-Benz connected vehicles (focused on electric & plug-in hybrid vehicles).
+A self-hosted Docker Compose telemetry logger and Grafana analytics suite for Mercedes-Benz connected vehicles (focused on electric & plug-in hybrid vehicles), inspired by [TeslaMate](https://github.com/teslamate-org/teslamate).
 
-This project is inspired by [TeslaMate](https://github.com/teslamate-org/teslamate).....hence the name!
-
-The connectivity to mercedes is inspired by [mbapi2020](https://github.com/renenulschde/mbapi2020)
-
-Go and give these projects some love!
-
-This project connects directly to the Mercedes-Benz AppTwin streaming WebSocket API, publishes live vehicle telemetry over MQTT, persists time-series records in **PostgreSQL 19**, and visualizes vehicle status, trips, route maps, driving efficiency, charging curves, battery health, and standby parking drain in **Grafana**.
+MercedesMate connects directly to the Mercedes-Benz AppTwin streaming WebSocket API, publishes live vehicle telemetry over MQTT, persists time-series records in **PostgreSQL 19**, and visualizes vehicle status, trips, route maps, driving efficiency, charging curves, battery health, and standby parking drain in **Grafana**.
 
 ---
 
@@ -35,6 +29,7 @@ This project connects directly to the Mercedes-Benz AppTwin streaming WebSocket 
   - [Step 4: Start the Full Stack](#step-4-start-the-full-stack)
   - [Step 5: Open Grafana](#step-5-open-grafana)
 - [Operations & Troubleshooting](#operations--troubleshooting)
+- [Acknowledgments](#acknowledgments)
 - [Disclaimer](#disclaimer)
 - [License](#license)
 
@@ -277,6 +272,15 @@ You should see `postgres_data_service` connect to PostgreSQL, auto-create the `v
   ```bash
   docker exec mb-postgres pg_dump -U "${POSTGRES_USER:-mercedes}" -Fc "${POSTGRES_DB:-mercedes}" > mercedes_backup.dump
   ```
+
+---
+
+## Acknowledgments
+
+MercedesMate is inspired by these great open-source projects — go check them out and give them some love:
+
+- **[TeslaMate](https://github.com/teslamate-org/teslamate)** — Inspiration for the self-hosted telemetry & Grafana analytics concept (and the name!).
+- **[mbapi2020](https://github.com/renenulschde/mbapi2020)** & **[TA2k/ioBroker.mercedesme](https://github.com/TA2k/ioBroker.mercedesme)** — Inspiration and community groundwork for Mercedes-Benz API connectivity.
 
 ---
 
