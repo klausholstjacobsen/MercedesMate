@@ -14,6 +14,7 @@ This project connects directly to the Mercedes-Benz AppTwin streaming WebSocket 
 
 ## Table of Contents
 
+- [Compatibility](#compatibility)
 - [Architecture](#architecture)
 - [Grafana Users Guide](#grafana-users-guide)
   - [Navigation & Common Controls](#navigation--common-controls)
@@ -36,6 +37,16 @@ This project connects directly to the Mercedes-Benz AppTwin streaming WebSocket 
 - [Operations & Troubleshooting](#operations--troubleshooting)
 - [Disclaimer](#disclaimer)
 - [License](#license)
+
+---
+
+## Vehicle Compatibility
+
+MercedesMate works with newer Mercedes-Benz vehicles that connect natively to the official **Mercedes me** / **Mercedes-Benz App** (via factory *Mercedes me connect* / Digital Extras with an active cellular communication module and Remote/Vehicle Status services — generally **MY 2019+** globally, plus select LTE-equipped **2016–2018** European models).
+
+- **Verified vehicle**: Tested and verified with a **Mercedes-Benz CLA (C174)**.
+- **Powertrains**: `mercedes_logger` ingests telemetry from EV, plug-in hybrid (PHEV), and combustion (ICE) vehicles, though the included Grafana dashboards are focused on **electric** metrics (SoC, electric range, charging, efficiency, and battery health). Individual fields such as `hv_battery_state_of_health` depend on what your specific vehicle platform reports.
+- **Not supported**: Legacy *mbrace* vehicles, older cars using the Bluetooth *Mercedes me Adapter* OBD-II dongle, 3G-only modules without active cellular service, and *smart* vehicles.
 
 ---
 
