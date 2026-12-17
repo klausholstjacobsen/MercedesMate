@@ -58,7 +58,7 @@ The stack in [`docker-compose.yaml`](docker-compose.yaml) runs four containers o
 
 | Service | Container | Image | Purpose |
 | :--- | :--- | :--- | :--- |
-| `mercedes_logger` | `mb-logger` | `ghcr.io/klausholstjacobsen/mercedes_logger:2.0.0` | Authenticates with Mercedes-Benz CIAM, streams AppTwin telemetry to MQTT (`mb/vehicle_status_updates`), auto-migrates schema, and writes mapped `vehicle_status` rows to PostgreSQL. |
+| `mercedes_logger` | `mb-logger` | `ghcr.io/klausholstjacobsen/mercedes_logger:2.0.1` | Authenticates with Mercedes-Benz CIAM, streams AppTwin telemetry to MQTT (`mb/vehicle_status_updates`), auto-migrates schema, and writes mapped `vehicle_status` rows to PostgreSQL. |
 | `mosquitto` | `mb-mosquitto` | `eclipse-mosquitto:2.0.22` | Local MQTT message broker decoupling telemetry ingestion from database writes. |
 | `postgres` | `mb-postgres` | `postgres:19.0` | PostgreSQL 19.0 relational database (`mercedes` DB) exposed on `POSTGRES_PORT` (default `5432`). Requires PostgreSQL 19+ for native `LAST_VALUE(...) IGNORE NULLS` window queries. |
 | `grafana` | `mb-grafana` | `grafana/grafana:13.3.1-ubuntu` | Visualization UI exposed on `GRAFANA_PORT` (default `3000`) with a pre-provisioned PostgreSQL datasource and 7 dashboards. |
@@ -186,12 +186,12 @@ Follow these steps to bring up the entire stack from a clean checkout.
 
 ### Prerequisites
 
-- **Docker Engine** and **Docker Compose v2** (`docker compose`) on a **`linux/amd64`** host
+- **Docker Engine** and **Docker Compose v2** (`docker compose`) on a **`linux/amd64`** or **`linux/arm64`** host
 - A **Mercedes Me** account with an active, linked vehicle
-- Pull access to the `mercedes_logger` Docker image (`ghcr.io/klausholstjacobsen/mercedes_logger:2.0.0` in [`docker-compose.yaml`](docker-compose.yaml))
+- Pull access to the `mercedes_logger` Docker image (`ghcr.io/klausholstjacobsen/mercedes_logger:2.0.1` in [`docker-compose.yaml`](docker-compose.yaml))
 
 > [!NOTE]
-> `ghcr.io/klausholstjacobsen/mercedes_logger` is publicly available on GitHub Container Registry as a **pre-built, closed-source** container image (currently published for `linux/amd64`). If you host your own build or mirror of `mercedes_logger`, update the `image:` field in [`docker-compose.yaml`](docker-compose.yaml) before starting the stack.
+> `ghcr.io/klausholstjacobsen/mercedes_logger` is publicly available on GitHub Container Registry as a **pre-built, closed-source** container image (published for `linux/amd64` and `linux/arm64`). If you host your own build or mirror of `mercedes_logger`, update the `image:` field in [`docker-compose.yaml`](docker-compose.yaml) before starting the stack.
 
 ### Step 1: Clone the Repository
 
