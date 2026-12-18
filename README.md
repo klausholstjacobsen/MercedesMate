@@ -55,12 +55,13 @@ MercedesMate works with newer Mercedes-Benz vehicles that connect natively to th
 
 ## Architecture
 
-The stack in [`docker-compose.yaml`](docker-compose.yaml) runs four containers on a private bridge network (`mercedes`):
+The stack in [`docker-compose.yaml`](docker-compose.yaml) runs five containers across isolated Docker networks:
 
 | Service | Container | Image | Purpose |
 | :--- | :--- | :--- | :--- |
-| `mercedes_logger` | `mb-logger` | `ghcr.io/klausholstjacobsen/mercedes_logger:2.0.1` | Authenticates with Mercedes-Benz CIAM, streams AppTwin telemetry to MQTT (`mb/vehicle_status_updates`), auto-migrates schema, and writes mapped `vehicle_status` rows to PostgreSQL. |
-| `mosquitto` | `mb-mosquitto` | `eclipse-mosquitto:2.0.22` | Local MQTT message broker decoupling telemetry ingestion from database writes. |
+| `mercedes_logger` | `mb-logger` | `ghcr.io/klausholstjacobsen/mercedes_logger:2.0.1` | Runs on an `internal: true` network (no direct internet access). Authenticates with Mercedes-Benz CIAM via `egress_proxy`, streams AppTwin telemetry to MQTT (`mb/vehicle_status_updates`), auto-migrates schema, and writes mapped `vehicle_status` rows to PostgreSQL. |
+| `egress_proxy` | `mb-egress-proxy` | `nginx:1.28.0-alpine-slim` | TLS SNI allowlist proxy ([`egress/nginx.conf`](egress/nginx.conf)) permitting outbound traffic from `mercedes_logger` **only** to the five official Mercedes-Benz CIAM & AppTwin hosts—without TLS termination—and logging every connection. |
+| `mosquitto` | `mb-mosquitto` | `eclipse-mosquitto:2.0.22` | Local MQTT message broker on the internal network decoupling telemetry ingestion from database writes. |
 | `postgres` | `mb-postgres` | `postgres:19.0` | PostgreSQL 19.0 relational database (`mercedes` DB) exposed on `POSTGRES_PORT` (default `5432`). Requires PostgreSQL 19+ for native `LAST_VALUE(...) IGNORE NULLS` window queries. |
 | `grafana` | `mb-grafana` | `grafana/grafana:13.3.1-ubuntu` | Visualization UI exposed on `GRAFANA_PORT` (default `3000`) with a pre-provisioned PostgreSQL datasource and 7 dashboards. |
 
@@ -68,13 +69,13 @@ The stack in [`docker-compose.yaml`](docker-compose.yaml) runs four containers o
 
 ## Privacy & Security
 
-Because `ghcr.io/klausholstjacobsen/mercedes_logger` is published as a pre-built, closed-source container image, the stack is configured for transparency and least privilege:
+Because `ghcr.io/klausholstjacobsen/mercedes_logger` is published as a pre-built, closed-source container image, the stack enforces network isolation and least privilege by default—so you do not have to take its behavior on trust:
 
-- **Strict outbound endpoints**: `mercedes_logger` only connects to Mercedes-Benz CIAM (`id.mercedes-benz.com:443`, or `ciam-1.mercedes-benz.com.cn:443` in China) for OAuth2 and your regional Mercedes-Benz AppTwin WebSocket (`websocket.{emea,amap,cn}-prod.mobilesdk.mercedes-benz.com:443`), plus local `mosquitto:1883` and `postgres:5432`. It makes **no** telemetry, analytics, or update-check calls.
+- **Enforced egress allowlist**: `mb-logger` is attached **only** to the `mercedes_internal` (`internal: true`) Docker network, so it has no default route to the internet and cannot resolve external DNS. All outbound traffic must pass through [`egress_proxy`](egress/nginx.conf) (a small, auditable Nginx TLS SNI passthrough proxy) that allows **only** Mercedes-Benz CIAM (`id.mercedes-benz.com:443`, `ciam-1.mercedes-benz.com.cn:443`) and AppTwin WebSocket (`websocket.{emea,amap,cn}-prod.mobilesdk.mercedes-benz.com:443`) while keeping end-to-end TLS intact. Every connection attempt is logged (`docker compose logs -f egress_proxy`).
 - **No Mercedes password in `.env`**: Your Mercedes Me password and 2FA code are entered interactively once during [Step 3](#step-3-authenticate-with-mercedes-me-2fa--token-setup) via `mb_cli` and are never stored in `.env` or passed into the running logger container. Runtime authentication uses only the OAuth2 token file `./mercedes_logger/conf/mb_token.json` (`0600` permissions).
-- **Hardened container**: `mb-logger` runs with a read-only root filesystem (`read_only: true`), all Linux capabilities dropped (`cap_drop: [ALL]`), `no-new-privileges:true`, and scoped per-service environment variables.
+- **Hardened containers**: `mb-logger` runs with a read-only root filesystem (`read_only: true`), all Linux capabilities dropped (`cap_drop: [ALL]`), `no-new-privileges:true`, and scoped per-service environment variables.
 
-See [`SECURITY.md`](SECURITY.md) for the complete host table, optional non-root setup, and ready-to-run `ss`/`tcpdump` commands to verify outbound traffic yourself.
+See [`SECURITY.md`](SECURITY.md) for the complete host table, optional non-root setup, and verification commands.
 
 ---
 
@@ -239,10 +240,10 @@ GRAFANA_ADMIN_PASSWORD='some-strong-password'
 
 ### Step 3: Authenticate with Mercedes Me (2FA / Token Setup)
 
-The system authenticates with Mercedes using OAuth2.
-In order to authenticate, run the command below once:
+The system authenticates with Mercedes using OAuth2. Start `egress_proxy` (so `mb_cli` can reach `id.mercedes-benz.com` through the allowlist proxy) and run the one-time authentication command below:
 
 ```bash
+docker compose up -d egress_proxy
 docker compose run --rm --no-deps --entrypoint /app/bin/mb_cli mercedes_logger \
   -u "your.email@example.com" \
   --auth-only \
@@ -256,7 +257,7 @@ Enter your password and the 6-digit OTP verification code when prompted. If your
 
 ### Step 4: Start the Full Stack
 
-Bring up all four services (Docker will automatically initialize PostgreSQL 19.0 and create the named volumes for `postgres`, `mosquitto`, and `grafana`, plus `./mercedes_logger/conf` and `./mercedes_logger/log` on the host):
+Bring up all five services (Docker will automatically initialize PostgreSQL 19.0 and create the named volumes for `postgres`, `mosquitto`, and `grafana`, plus `./mercedes_logger/conf` and `./mercedes_logger/log` on the host):
 
 ```bash
 docker compose up -d

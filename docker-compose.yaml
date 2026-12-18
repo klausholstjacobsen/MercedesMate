@@ -20,6 +20,7 @@ services:
       retries: 5
     networks:
       - mercedes
+      - mercedes_internal
 
   mosquitto:
     image: eclipse-mosquitto:2.0.22
@@ -35,7 +36,7 @@ services:
       - mosquitto_data:/mosquitto/data
       - mosquitto_log:/mosquitto/log
     networks:
-      - mercedes
+      - mercedes_internal
 
   grafana:
     image: grafana/grafana:13.3.1-ubuntu
@@ -64,6 +65,34 @@ services:
     networks:
       - mercedes
 
+  egress_proxy:
+    image: nginx:1.28.0-alpine-slim
+    container_name: mb-egress-proxy
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=8M,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["nginx", "-g", "daemon off;"]
+    volumes:
+      - ./egress/nginx.conf:/etc/nginx/nginx.conf:ro
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /tmp/nginx.pid && kill -0 $$(cat /tmp/nginx.pid)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      mercedes_internal:
+        ipv4_address: ${EGRESS_PROXY_IP:-172.30.240.14}
+      egress:
+
   mercedes_logger:
     image: ghcr.io/klausholstjacobsen/mercedes_logger:2.0.1
     container_name: mb-logger
@@ -75,6 +104,12 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    extra_hosts:
+      - "id.mercedes-benz.com:${EGRESS_PROXY_IP:-172.30.240.14}"
+      - "ciam-1.mercedes-benz.com.cn:${EGRESS_PROXY_IP:-172.30.240.14}"
+      - "websocket.emea-prod.mobilesdk.mercedes-benz.com:${EGRESS_PROXY_IP:-172.30.240.14}"
+      - "websocket.amap-prod.mobilesdk.mercedes-benz.com:${EGRESS_PROXY_IP:-172.30.240.14}"
+      - "websocket.cn-prod.mobilesdk.mercedes-benz.com:${EGRESS_PROXY_IP:-172.30.240.14}"
     environment:
       - POSTGRES_HOST=${POSTGRES_HOST:-postgres}
       - POSTGRES_PORT=5432
@@ -86,15 +121,25 @@ services:
       - ./mercedes_logger/conf:/app/conf
       - ./mercedes_logger/log:/app/log
     networks:
-      - mercedes
+      - mercedes_internal
     depends_on:
       postgres:
         condition: service_healthy
       mosquitto:
         condition: service_started
+      egress_proxy:
+        condition: service_healthy
 
 networks:
   mercedes:
+    driver: bridge
+  mercedes_internal:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: ${EGRESS_SUBNET:-172.30.240.0/28}
+  egress:
     driver: bridge
 
 volumes:
