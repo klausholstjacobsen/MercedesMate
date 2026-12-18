@@ -17,6 +17,7 @@
 
 - [Vehicle Compatibility](#vehicle-compatibility)
 - [Architecture](#architecture)
+- [Privacy & Security](#privacy--security)
 - [Grafana Users Guide](#grafana-users-guide)
   - [Navigation & Common Controls](#navigation--common-controls)
   - [Key Definitions](#key-definitions)
@@ -62,6 +63,18 @@ The stack in [`docker-compose.yaml`](docker-compose.yaml) runs four containers o
 | `mosquitto` | `mb-mosquitto` | `eclipse-mosquitto:2.0.22` | Local MQTT message broker decoupling telemetry ingestion from database writes. |
 | `postgres` | `mb-postgres` | `postgres:19.0` | PostgreSQL 19.0 relational database (`mercedes` DB) exposed on `POSTGRES_PORT` (default `5432`). Requires PostgreSQL 19+ for native `LAST_VALUE(...) IGNORE NULLS` window queries. |
 | `grafana` | `mb-grafana` | `grafana/grafana:13.3.1-ubuntu` | Visualization UI exposed on `GRAFANA_PORT` (default `3000`) with a pre-provisioned PostgreSQL datasource and 7 dashboards. |
+
+---
+
+## Privacy & Security
+
+Because `ghcr.io/klausholstjacobsen/mercedes_logger` is published as a pre-built, closed-source container image, the stack is configured for transparency and least privilege:
+
+- **Strict outbound endpoints**: `mercedes_logger` only connects to Mercedes-Benz CIAM (`id.mercedes-benz.com:443`, or `ciam-1.mercedes-benz.com.cn:443` in China) for OAuth2 and your regional Mercedes-Benz AppTwin WebSocket (`websocket.{emea,amap,cn}-prod.mobilesdk.mercedes-benz.com:443`), plus local `mosquitto:1883` and `postgres:5432`. It makes **no** telemetry, analytics, or update-check calls.
+- **No Mercedes password in `.env`**: Your Mercedes Me password and 2FA code are entered interactively once during [Step 3](#step-3-authenticate-with-mercedes-me-2fa--token-setup) via `mb_cli` and are never stored in `.env` or passed into the running logger container. Runtime authentication uses only the OAuth2 token file `./mercedes_logger/conf/mb_token.json` (`0600` permissions).
+- **Hardened container**: `mb-logger` runs with a read-only root filesystem (`read_only: true`), all Linux capabilities dropped (`cap_drop: [ALL]`), `no-new-privileges:true`, and scoped per-service environment variables.
+
+See [`SECURITY.md`](SECURITY.md) for the complete host table, optional non-root setup, and ready-to-run `ss`/`tcpdump` commands to verify outbound traffic yourself.
 
 ---
 
@@ -202,7 +215,7 @@ cd mercedes_mate
 
 ### Step 2: Configure Environment Variables
 
-Copy [`.env.example`](.env.example) to `.env` and fill in your PostgreSQL password, Grafana admin password, and Mercedes Me credentials:
+Copy [`.env.example`](.env.example) to `.env` and fill in your PostgreSQL password and Grafana admin password:
 
 ```bash
 cp .env.example .env
@@ -219,9 +232,10 @@ POSTGRES_PASSWORD='some-strong-db-password'
 MQTT_BROKER_URI=tcp://mosquitto:1883
 GRAFANA_PORT=3000
 GRAFANA_ADMIN_PASSWORD='some-strong-password'
-MERCEDES_USER_NAME='your.email@example.com'
-MERCEDES_PASSWORD='your-mercedes-me-password'
 ```
+
+> [!NOTE]
+> You do **not** need to put your Mercedes Me password in `.env`. Step 3 prompts for it interactively once via `mb_cli` and saves only the resulting OAuth2 token to `./mercedes_logger/conf/mb_token.json`.
 
 ### Step 3: Authenticate with Mercedes Me (2FA / Token Setup)
 
@@ -295,7 +309,7 @@ MercedesMate is inspired by these great open-source projects — go check them o
 
 - **No affiliation**: MercedesMate is an independent project and is **not affiliated with, endorsed by, or sponsored by Mercedes-Benz Group AG**. "Mercedes-Benz", "Mercedes Me", and related marks are trademarks of their respective owners.
 - **Unofficial API**: `mercedes_logger` connects to the unofficial Mercedes-Benz CIAM and AppTwin APIs, which may change, enforce rate limits, or stop working without notice. Use at your own risk.
-- **Credentials & privacy**: Your Mercedes Me credentials and OAuth tokens (`./mercedes_logger/conf/mb_token.json`) stay on your own host and are only used by the local `mercedes_logger` container to authenticate with Mercedes-Benz servers.
+- **Credentials & privacy**: Your OAuth2 tokens (`./mercedes_logger/conf/mb_token.json`) stay on your own host and are only used by the local `mercedes_logger` container to authenticate with Mercedes-Benz servers — see [`SECURITY.md`](SECURITY.md) for the full host list and verification commands.
 
 ---
 

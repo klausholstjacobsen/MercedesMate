@@ -3,12 +3,12 @@ services:
     image: postgres:19.0
     container_name: mb-postgres
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql
-    env_file:
-      - .env
     environment:
       - POSTGRES_DB=${POSTGRES_DB:-mercedes}
       - POSTGRES_USER=${POSTGRES_USER:-mercedes}
@@ -25,6 +25,8 @@ services:
     image: eclipse-mosquitto:2.0.22
     container_name: mb-mosquitto
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     command:
       - /usr/sbin/mosquitto
       - -c
@@ -39,10 +41,10 @@ services:
     image: grafana/grafana:13.3.1-ubuntu
     container_name: mb-grafana
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     ports:
       - "${GRAFANA_PORT:-3000}:3000"
-    env_file:
-      - .env
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set in .env}
@@ -51,6 +53,7 @@ services:
       - POSTGRES_PORT=5432
       - POSTGRES_DB=${POSTGRES_DB:-mercedes}
       - POSTGRES_USER=${POSTGRES_USER:-mercedes}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
@@ -65,13 +68,20 @@ services:
     image: ghcr.io/klausholstjacobsen/mercedes_logger:2.0.1
     container_name: mb-logger
     restart: unless-stopped
-    env_file:
-      - .env
+    read_only: true
+    tmpfs:
+      - /tmp:size=16M,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     environment:
       - POSTGRES_HOST=${POSTGRES_HOST:-postgres}
       - POSTGRES_PORT=5432
       - POSTGRES_DB=${POSTGRES_DB:-mercedes}
       - POSTGRES_USER=${POSTGRES_USER:-mercedes}
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      - MQTT_BROKER_URI=${MQTT_BROKER_URI:-tcp://mosquitto:1883}
     volumes:
       - ./mercedes_logger/conf:/app/conf
       - ./mercedes_logger/log:/app/log
