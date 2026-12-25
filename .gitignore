@@ -2,3 +2,4 @@
 /mercedes_logger/
 *.dump
 .DS_Store
+*.log
