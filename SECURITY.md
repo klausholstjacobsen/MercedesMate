@@ -10,7 +10,7 @@ Only the latest release in the `2.x` series is actively supported with fixes and
 
 ## Network Connections & Outbound Hosts
 
-Because `ghcr.io/klausholstjacobsen/mercedes_logger` is distributed as a pre-built, closed-source container image, this section documents every network connection it makes and how you can independently verify it on your own host.
+The `ghcr.io/klausholstjacobsen/mercedes_logger` container image is built from the open-source [`klausholstjacobsen/MercedesLogger`](https://github.com/klausholstjacobsen/MercedesLogger) repository. This section documents every network connection it makes and how you can independently verify it on your own host.
 
 `mercedes_logger` makes **no** telemetry, analytics, crash-reporting, update-check, or third-party network calls. Its entire network footprint consists of:
 
