@@ -59,7 +59,7 @@ The stack in [`docker-compose.yaml`](docker-compose.yaml) runs four containers o
 
 | Service | Container | Image | Purpose |
 | :--- | :--- | :--- | :--- |
-| `mercedes_logger` | `mb-logger` | `ghcr.io/klausholstjacobsen/mercedes_logger:2.0.1` | Authenticates with Mercedes-Benz CIAM, streams AppTwin telemetry to MQTT (`mb/vehicle_status_updates`), auto-migrates schema, and writes mapped `vehicle_status` rows to PostgreSQL. |
+| `mercedes_logger` | `mb-logger` | `ghcr.io/klausholstjacobsen/mercedes_logger:2.1.0` | Authenticates with Mercedes-Benz CIAM, streams AppTwin telemetry to MQTT (`mb/vehicle_status_updates`), auto-migrates schema, and writes mapped `vehicle_status` rows to PostgreSQL. |
 | `mosquitto` | `mb-mosquitto` | `eclipse-mosquitto:2.0.22` | Local MQTT message broker decoupling telemetry ingestion from database writes. |
 | `postgres` | `mb-postgres` | `postgres:19.0` | PostgreSQL 19.0 relational database (`mercedes` DB) exposed on `POSTGRES_PORT` (default `5432`). Requires PostgreSQL 19+ for native `LAST_VALUE(...) IGNORE NULLS` window queries. |
 | `grafana` | `mb-grafana` | `grafana/grafana:13.3.1-ubuntu` | Visualization UI exposed on `GRAFANA_PORT` (default `3000`) with a pre-provisioned PostgreSQL datasource and 7 dashboards. |
@@ -68,7 +68,7 @@ The stack in [`docker-compose.yaml`](docker-compose.yaml) runs four containers o
 
 ## Privacy & Security
 
-Because `ghcr.io/klausholstjacobsen/mercedes_logger` is published as a pre-built, closed-source container image, the stack is configured for transparency and least privilege:
+`ghcr.io/klausholstjacobsen/mercedes_logger` is open-source (see [`klausholstjacobsen/mercedes_logger`](https://github.com/klausholstjacobsen/mercedes_logger)), and the stack is configured for transparency and least privilege:
 
 - **Strict outbound endpoints**: `mercedes_logger` only connects to Mercedes-Benz CIAM (`id.mercedes-benz.com:443`, or `ciam-1.mercedes-benz.com.cn:443` in China) for OAuth2 and your regional Mercedes-Benz AppTwin WebSocket (`websocket.{emea,amap,cn}-prod.mobilesdk.mercedes-benz.com:443`), plus local `mosquitto:1883` and `postgres:5432`. It makes **no** telemetry, analytics, or update-check calls.
 - **Scoped credentials & local token storage**: `MERCEDES_USER_NAME` and `MERCEDES_PASSWORD` from `.env` are passed exclusively to `mb-logger` (never to `postgres`, `mosquitto`, or `grafana`) for Mercedes-Benz CIAM authentication and proactive 17-hour OAuth2 PKCE session rotation (required to avoid Mercedes-Benz's ~17.5-hour HTTP 429 rate limit). OAuth2 tokens are persisted locally to `./mercedes_logger/conf/mb_token.json` (`0600` permissions) during [Step 3](#step-3-authenticate-with-mercedes-me-2fa--token-setup).
@@ -201,10 +201,10 @@ Follow these steps to bring up the entire stack from a clean checkout.
 
 - **Docker Engine** and **Docker Compose v2** (`docker compose`) on a **`linux/amd64`** or **`linux/arm64`** host
 - A **Mercedes Me** account with an active, linked vehicle
-- Pull access to the `mercedes_logger` Docker image (`ghcr.io/klausholstjacobsen/mercedes_logger:2.0.1` in [`docker-compose.yaml`](docker-compose.yaml))
+- Pull access to the `mercedes_logger` Docker image (`ghcr.io/klausholstjacobsen/mercedes_logger:2.1.0` in [`docker-compose.yaml`](docker-compose.yaml))
 
 > [!NOTE]
-> `ghcr.io/klausholstjacobsen/mercedes_logger` is publicly available on GitHub Container Registry as a **pre-built, closed-source** container image (published for `linux/amd64` and `linux/arm64`). If you host your own build or mirror of `mercedes_logger`, update the `image:` field in [`docker-compose.yaml`](docker-compose.yaml) before starting the stack.
+> `ghcr.io/klausholstjacobsen/mercedes_logger` is publicly available on GitHub Container Registry as an **open-source** container image built from [`klausholstjacobsen/mercedes_logger`](https://github.com/klausholstjacobsen/mercedes_logger) (published for `linux/amd64` and `linux/arm64`). If you host your own build or mirror of `mercedes_logger`, update the `image:` field in [`docker-compose.yaml`](docker-compose.yaml) before starting the stack.
 
 ### Step 1: Clone the Repository
 
@@ -320,4 +320,4 @@ MercedesMate is inspired by these great open-source projects — go check them o
 
 The contents of this repository (Docker Compose configuration, Grafana provisioning and dashboards, and documentation) are licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
 
-The pre-built `ghcr.io/klausholstjacobsen/mercedes_logger` container image is closed-source and provided free for self-hosting; it is not covered by this repository's MIT License. Third-party open-source license notices for libraries linked into the logger are bundled inside the container image at `/app/licenses/THIRD_PARTY_LICENSES.txt`.
+The `ghcr.io/klausholstjacobsen/mercedes_logger` container image is built from the open-source [`klausholstjacobsen/mercedes_logger`](https://github.com/klausholstjacobsen/mercedes_logger) repository, also licensed under the **MIT License**. Third-party open-source license notices for libraries linked into the logger are bundled inside the container image at `/app/licenses/THIRD_PARTY_LICENSES.txt`.
