@@ -71,7 +71,7 @@ The stack in [`docker-compose.yaml`](docker-compose.yaml) runs four containers o
 Because `ghcr.io/klausholstjacobsen/mercedes_logger` is published as a pre-built, closed-source container image, the stack is configured for transparency and least privilege:
 
 - **Strict outbound endpoints**: `mercedes_logger` only connects to Mercedes-Benz CIAM (`id.mercedes-benz.com:443`, or `ciam-1.mercedes-benz.com.cn:443` in China) for OAuth2 and your regional Mercedes-Benz AppTwin WebSocket (`websocket.{emea,amap,cn}-prod.mobilesdk.mercedes-benz.com:443`), plus local `mosquitto:1883` and `postgres:5432`. It makes **no** telemetry, analytics, or update-check calls.
-- **No Mercedes password in `.env`**: Your Mercedes Me password and 2FA code are entered interactively once during [Step 3](#step-3-authenticate-with-mercedes-me-2fa--token-setup) via `mb_cli` and are never stored in `.env` or passed into the running logger container. Runtime authentication uses only the OAuth2 token file `./mercedes_logger/conf/mb_token.json` (`0600` permissions).
+- **Scoped credentials & local token storage**: `MERCEDES_USER_NAME` and `MERCEDES_PASSWORD` from `.env` are passed exclusively to `mb-logger` (never to `postgres`, `mosquitto`, or `grafana`) for Mercedes-Benz CIAM authentication and proactive 17-hour OAuth2 PKCE session rotation (required to avoid Mercedes-Benz's ~17.5-hour HTTP 429 rate limit). OAuth2 tokens are persisted locally to `./mercedes_logger/conf/mb_token.json` (`0600` permissions) during [Step 3](#step-3-authenticate-with-mercedes-me-2fa--token-setup).
 - **Hardened container**: `mb-logger` runs with a read-only root filesystem (`read_only: true`), all Linux capabilities dropped (`cap_drop: [ALL]`), `no-new-privileges:true`, and scoped per-service environment variables.
 
 See [`SECURITY.md`](SECURITY.md) for the complete host table, optional non-root setup, and ready-to-run `ss`/`tcpdump` commands to verify outbound traffic yourself.
@@ -215,7 +215,7 @@ cd mercedes_mate
 
 ### Step 2: Configure Environment Variables
 
-Copy [`.env.example`](.env.example) to `.env` and fill in your PostgreSQL password and Grafana admin password:
+Copy [`.env.example`](.env.example) to `.env` and fill in your PostgreSQL password, Grafana admin password, and Mercedes Me credentials:
 
 ```bash
 cp .env.example .env
@@ -232,10 +232,12 @@ POSTGRES_PASSWORD='some-strong-db-password'
 MQTT_BROKER_URI=tcp://mosquitto:1883
 GRAFANA_PORT=3000
 GRAFANA_ADMIN_PASSWORD='some-strong-password'
+MERCEDES_USER_NAME='your.email@example.com'
+MERCEDES_PASSWORD='your-mercedes-me-password'
 ```
 
 > [!NOTE]
-> You do **not** need to put your Mercedes Me password in `.env`. Step 3 prompts for it interactively once via `mb_cli` and saves only the resulting OAuth2 token to `./mercedes_logger/conf/mb_token.json`.
+> `MERCEDES_USER_NAME` and `MERCEDES_PASSWORD` are required in `.env` so `mercedes_logger` can perform proactive 17-hour OAuth2 PKCE session rotation and avoid Mercedes-Benz AppTwin's ~17.5-hour HTTP 429 rate limit (`refresh_token` renewals alone do not reset it). You still run the one-time interactive 2FA setup in Step 3 via `mb_cli`.
 
 ### Step 3: Authenticate with Mercedes Me (2FA / Token Setup)
 
@@ -285,6 +287,7 @@ You should see `postgres_data_service` connect to PostgreSQL, auto-create the `v
 
 - **PostgreSQL stays `unhealthy`**: Verify `POSTGRES_PASSWORD`, `POSTGRES_USER`, and `POSTGRES_DB` in `.env` and inspect `docker compose logs postgres`.
 - **Dashboards show `No data` right after install**: Mercedes-Benz AppTwin pushes vehicle state updates when the vehicle wakes up, locks/unlocks, starts charging, or drives. Once the first `vehicle_status` row arrives in PostgreSQL, the **Vehicle (`vin`)** dropdown and panels populate automatically.
+- **`HTTP 429 Too Many Requests` after ~17–18 hours**: Mercedes-Benz AppTwin rate-limits long-lived OAuth2 grants after ~17.5 hours, and `refresh_token` renewals do not clear it. Verify that `MERCEDES_USER_NAME` and `MERCEDES_PASSWORD` are set in `.env` (check for `can_relogin=true` in the startup logs) so proactive 17-hour session rotation is active. If an HTTP 429 is already active, re-authenticate with `mb_cli` (below) or leave `mercedes_logger` stopped for ~24 hours so the server-side window clears.
 - **Re-authenticating Mercedes Me**: Remove `./mercedes_logger/conf/mb_token.json` (and any `.failures` state file in `./mercedes_logger/conf/`) and re-run the `mb_cli` command from Step 3, then restart `mercedes_logger`:
   ```bash
   docker compose restart mercedes_logger
@@ -309,7 +312,7 @@ MercedesMate is inspired by these great open-source projects — go check them o
 
 - **No affiliation**: MercedesMate is an independent project and is **not affiliated with, endorsed by, or sponsored by Mercedes-Benz Group AG**. "Mercedes-Benz", "Mercedes Me", and related marks are trademarks of their respective owners.
 - **Unofficial API**: `mercedes_logger` connects to the unofficial Mercedes-Benz CIAM and AppTwin APIs, which may change, enforce rate limits, or stop working without notice. Use at your own risk.
-- **Credentials & privacy**: Your OAuth2 tokens (`./mercedes_logger/conf/mb_token.json`) stay on your own host and are only used by the local `mercedes_logger` container to authenticate with Mercedes-Benz servers — see [`SECURITY.md`](SECURITY.md) for the full host list and verification commands.
+- **Credentials & privacy**: Your Mercedes Me credentials and OAuth2 tokens (`./mercedes_logger/conf/mb_token.json`) stay on your own host and are only used by the local `mercedes_logger` container to authenticate with Mercedes-Benz servers — see [`SECURITY.md`](SECURITY.md) for the full host list and verification commands.
 
 ---
 

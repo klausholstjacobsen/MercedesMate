@@ -29,11 +29,11 @@ Because `ghcr.io/klausholstjacobsen/mercedes_logger` is distributed as a pre-bui
 
 ## Credential & OAuth Token Handling
 
-- **No password stored in `.env` or passed to the running logger**: Interactive 2FA login via `mb_cli` (Step 3 of `README.md`) prompts for your Mercedes Me password (with terminal echo disabled) and 6-digit OTP, exchanges them directly with the Mercedes-Benz CIAM endpoint above, and discards them from memory when `mb_cli` exits.
-- **Token-only runtime**: The long-running `mb-logger` container authenticates solely with the OAuth2 token file `./mercedes_logger/conf/mb_token.json` (`access_token`, `refresh_token`, `token_type`, `expires_in`, `scope`, `expires_at`), written atomically with `0600` file permissions.
+- **Required Mercedes Me credentials for proactive session rotation**: Because Mercedes-Benz AppTwin enforces an ~17.5-hour HTTP 429 rate limit per OAuth2 grant that `refresh_token` alone does not reset, `MERCEDES_USER_NAME` and `MERCEDES_PASSWORD` are configured in `.env` and passed **only** to `mb-logger` to enable proactive 17-hour OAuth2 PKCE relogin.
+- **Initial 2FA login & local token storage**: Interactive 2FA login via `mb_cli` (Step 3 of `README.md`) prompts for your Mercedes Me password (with terminal echo disabled) and 6-digit OTP, exchanges them directly with the Mercedes-Benz CIAM endpoint above, and persists the resulting OAuth2 token file to `./mercedes_logger/conf/mb_token.json` (`access_token`, `refresh_token`, `token_type`, `expires_in`, `scope`, `expires_at`) atomically with `0600` file permissions.
 - **No secret logging**: Passwords, OTP codes, and OAuth tokens are never written to stdout or `./mercedes_logger/log/`.
 - **Account lockout protection**: `mercedes_logger` tracks consecutive failed login attempts and halts automated authentication after 3 consecutive failures.
-- **Scoped container environment variables**: `docker-compose.yaml` passes only the exact environment variables each service requires (no shared `env_file: .env`). `mb-logger` never receives `GRAFANA_ADMIN_PASSWORD` or Mercedes account passwords, and `postgres`/`grafana` never receive Mercedes credentials.
+- **Scoped container environment variables**: `docker-compose.yaml` passes only the exact environment variables each service requires (no shared `env_file: .env`). `mb-logger` never receives `GRAFANA_ADMIN_PASSWORD`, and `postgres`, `mosquitto`, and `grafana` never receive Mercedes credentials.
 
 ## Container Hardening
 
