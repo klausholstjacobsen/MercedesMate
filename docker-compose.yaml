@@ -82,6 +82,8 @@ services:
       - POSTGRES_USER=${POSTGRES_USER:-mercedes}
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
       - MQTT_BROKER_URI=${MQTT_BROKER_URI:-tcp://mosquitto:1883}
+      - MERCEDES_USER_NAME=${MERCEDES_USER_NAME:-}
+      - MERCEDES_PASSWORD=${MERCEDES_PASSWORD:-}
     volumes:
       - ./mercedes_logger/conf:/app/conf
       - ./mercedes_logger/log:/app/log

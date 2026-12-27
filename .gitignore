@@ -1,5 +1,6 @@
 .env
 /mercedes_logger/
+docker-compose.override.yaml
 *.dump
 .DS_Store
 *.log
